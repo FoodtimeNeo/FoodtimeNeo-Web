@@ -153,7 +153,7 @@ export const routes = [
     name: 'landing',
     component: () => import('@/views/landing/LandingView.vue'),
     meta: {
-      title: '官网 · 下载安卓客户端',
+      title: '官网 · 客户端下载与苹果桌面安装',
       layout: 'blank',
       requiresAuth: false,
     },
@@ -423,6 +423,17 @@ export const routes = [
     component: () => import('@/views/canteen/DishSearchView.vue'),
     meta: {
       title: '搜索',
+      layout: 'default',
+      requiresAuth: true,
+      nav: 'canteenList',
+    },
+  },
+  {
+    path: '/recommend',
+    name: 'smartRecommend',
+    component: () => import('@/views/recommendation/SmartRecommenderView.vue'),
+    meta: {
+      title: '精准选餐',
       layout: 'default',
       requiresAuth: true,
       nav: 'canteenList',
