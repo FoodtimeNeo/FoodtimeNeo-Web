@@ -1,17 +1,17 @@
 {
-  "versionName": "2.1.12",
-  "versionCode": 38,
+  "versionName": "2.1.13",
+  "versionCode": 39,
   "channel": "stable",
   "prerelease": false,
-  "bytes": 26221863,
-  "sha256": "9743f96fe3cbb0104694b257d62cee7ff50745e8f48769aa8a81d7d4f4f219ca",
+  "bytes": 26240595,
+  "sha256": "b520adb5c8ac036be182e13e1012c8326f71c18fc36a5834893e7ddb1adc1484",
   "signerCertificateSha256": "94e7db3a30937a0cd8bc8596f80666122e3bd3f3323e55bfef14f72e9c454b92",
   "sourceRepository": "FoodtimeNeo/FoodtimeNeo-Android",
   "sourceRef": "refs/heads/main",
-  "sourceCommit": "d7b2eff29cae0d729b1a072d22718eb8b05d399a",
-  "releaseTag": "v2.1.12",
-  "releaseUrl": "https://github.com/FoodtimeNeo/FoodtimeNeo-Android/releases/tag/v2.1.12",
-  "artifactUrl": "https://github.com/FoodtimeNeo/FoodtimeNeo-Android/releases/download/v2.1.12/app-release.apk",
-  "releaseAssetId": 803041719,
-  "buildRunUrl": "https://github.com/FoodtimeNeo/FoodtimeNeo-Android/actions/runs/46102439419"
+  "sourceCommit": "f7b6ae31666579da5567afb460c92aac25ca7766",
+  "releaseTag": "v2.1.13",
+  "releaseUrl": "https://github.com/FoodtimeNeo/FoodtimeNeo-Android/releases/tag/v2.1.13",
+  "artifactUrl": "https://github.com/FoodtimeNeo/FoodtimeNeo-Android/releases/download/v2.1.13/app-release.apk",
+  "releaseAssetId": 808524074,
+  "buildRunUrl": "https://github.com/FoodtimeNeo/FoodtimeNeo-Android/actions/runs/46268567786"
 }
