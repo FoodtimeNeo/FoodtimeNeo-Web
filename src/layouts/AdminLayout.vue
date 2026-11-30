@@ -3,9 +3,12 @@ import { computed, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { useAuthStore } from '@/store/useAuthStore.js';
 import DefaultLayout from './DefaultLayout.vue';
+import MobileAppLayout from './MobileAppLayout.vue';
+import { useAppShell } from '@/composables/useAppShell.js';
 
 const route = useRoute();
 const auth = useAuthStore();
+const { isMobileApp } = useAppShell();
 
 const navigationOpen = ref(false);
 const links = computed(() => [
@@ -32,9 +35,12 @@ const links = computed(() => [
 </script>
 
 <template>
-  <DefaultLayout compact>
-    <div class="admin-layout">
-      <header class="admin-layout__header">
+  <component
+    :is="isMobileApp ? MobileAppLayout : DefaultLayout"
+    :compact="!isMobileApp"
+  >
+    <div class="admin-layout" :class="{ 'is-mobile-app': isMobileApp }">
+      <header v-if="!isMobileApp" class="admin-layout__header">
         <div class="admin-layout__title">
           <span class="stamp">管理工作台</span>
           <h1>管理中心</h1>
@@ -71,7 +77,7 @@ const links = computed(() => [
       </nav>
       <slot />
     </div>
-  </DefaultLayout>
+  </component>
 </template>
 
 <style scoped lang="scss">
@@ -145,6 +151,35 @@ const links = computed(() => [
     display: inline-flex;
     align-items: center;
   }
+}
+
+.admin-layout.is-mobile-app {
+  padding: 12px 14px 20px;
+}
+
+.admin-layout.is-mobile-app .admin-layout__toggle {
+  display: block;
+  min-height: 44px;
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  margin: 0 0 12px;
+  border-radius: 12px;
+  background: var(--zine-paper-card-alt);
+  border: 1px solid var(--ft-border-subtle);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ft-color-text);
+  cursor: pointer;
+}
+
+.admin-layout.is-mobile-app .admin-layout__nav {
+  display: none;
+}
+
+.admin-layout.is-mobile-app .admin-layout__nav.is-open {
+  display: flex;
 }
 
 @media (max-width: 768px) {

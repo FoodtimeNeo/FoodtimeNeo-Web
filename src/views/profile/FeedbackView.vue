@@ -17,6 +17,7 @@ import { useAuthStore } from '@/store/useAuthStore.js';
 import { usePagedData } from '@/composables/usePagedData.js';
 import { formatTime } from '@/utils/recordLabels.js';
 import BackLink from '@/components/base/BackLink.vue';
+import AppIcon from '@/components/base/AppIcon.vue';
 import LoadingState from '@/components/base/LoadingState.vue';
 import ErrorState from '@/components/base/ErrorState.vue';
 import PaginationControls from '@/components/base/PaginationControls.vue';
@@ -239,12 +240,15 @@ function upload() {
           最新回复：{{ row.latestReply }}
         </p>
         <RouterLink
+          class="feedback-page__detail-link"
           :to="{
             name: admin ? 'adminFeedbackDetail' : 'myFeedbackDetail',
             params: { feedbackId: row.id },
           }"
-          >查看详情与回复历史 →</RouterLink
         >
+          <span>查看详情与回复历史</span>
+          <AppIcon name="arrowRight" class="feedback-page__detail-icon" />
+        </RouterLink>
       </li>
     </ul>
     <PaginationControls
@@ -284,12 +288,29 @@ input {
   min-width: 0;
   font: inherit;
 }
-select,
+select {
+  height: auto;
+  min-height: 44px;
+  padding: 10px 34px 10px 12px;
+  background-color: var(--zine-paper-card);
+  color: var(--ft-color-text);
+  border: 1px solid var(--ft-color-border);
+}
 textarea {
   padding: 10px;
   background: var(--zine-paper-card);
   color: var(--ft-color-text);
   border: 1px solid var(--ft-color-border);
+}
+.feedback-page__detail-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  line-height: 1.25;
+}
+.feedback-page__detail-icon {
+  width: 15px;
+  height: 15px;
 }
 .feedback-page__tabs,
 .feedback-page__meta {

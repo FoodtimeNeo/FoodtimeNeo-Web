@@ -1,4 +1,5 @@
 <script setup>
+import AppIcon from '@/components/base/AppIcon.vue';
 import { APP_VERSION_LABEL } from '@/constants/version.js';
 </script>
 
@@ -16,7 +17,8 @@ import { APP_VERSION_LABEL } from '@/constants/version.js';
       </div>
       <div class="app-footer__actions">
         <RouterLink :to="{ name: 'landing' }" class="app-footer__portal-link">
-          进入官网 →
+          <span>进入官网</span>
+          <AppIcon name="arrowRight" class="app-footer__portal-icon" />
         </RouterLink>
         <p class="app-footer__meta">2026 · 北交干饭吧 · FoodtimeNeo</p>
         <p class="app-footer__meta">{{ APP_VERSION_LABEL }}</p>
@@ -109,12 +111,13 @@ import { APP_VERSION_LABEL } from '@/constants/version.js';
 .app-footer__portal-link {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
   font-size: var(--ft-font-size-sm);
   font-weight: 700;
+  line-height: 1.2;
   color: var(--ft-color-primary);
   text-decoration: none;
-  padding: 3px 10px;
+  padding: 5px 10px;
   border-radius: var(--ft-radius-sm);
   border: 1px dashed var(--ft-color-primary);
   background: rgb(201 52 30 / 6%);
@@ -126,6 +129,11 @@ import { APP_VERSION_LABEL } from '@/constants/version.js';
     border-style: solid;
     transform: translateX(2px);
   }
+}
+
+.app-footer__portal-icon {
+  width: 14px;
+  height: 14px;
 }
 
 .app-footer__decor {

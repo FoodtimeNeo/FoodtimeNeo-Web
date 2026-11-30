@@ -345,13 +345,19 @@ label {
   gap: 8px;
 }
 input,
-select,
 textarea,
 button {
   min-height: 44px;
   padding: 10px;
   border: 1px solid var(--ft-color-text);
   background: var(--zine-paper-card);
+}
+select {
+  height: auto;
+  min-height: 44px;
+  padding: 10px 34px 10px 12px;
+  border: 1px solid var(--ft-color-text);
+  background-color: var(--zine-paper-card);
 }
 button {
   margin-right: 12px;

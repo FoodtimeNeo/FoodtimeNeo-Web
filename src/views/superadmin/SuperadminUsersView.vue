@@ -215,13 +215,20 @@ article > p {
   color: var(--ft-color-text-muted);
 }
 input,
-select,
 button {
   min-height: 44px;
   padding: 10px;
   border: 1px solid var(--ft-color-secondary);
   border-radius: 0;
   background: var(--zine-paper-card);
+}
+select {
+  height: auto;
+  min-height: 44px;
+  padding: 10px 34px 10px 12px;
+  border: 1px solid var(--ft-color-secondary);
+  border-radius: 0;
+  background-color: var(--zine-paper-card);
 }
 button {
   margin: 8px 12px 0 0;

@@ -3,6 +3,7 @@ import { ref, reactive, watch, nextTick, onBeforeUnmount } from 'vue';
 import { fetchStallDishes } from '@/api/canteen.api.js';
 import { PRICE_UNITS } from '@/utils/priceHistory.js';
 import { formatPrice } from '@/utils/mediaUrl.js';
+import { dishTagBadges } from '@/utils/dishTags.js';
 const formatUnitPrice = (price, unit) =>
   price === null || price === undefined
     ? '价格未知'
@@ -17,10 +18,12 @@ const splitUnitPrice = (price, unit) => {
   return { symbol: '¥', integer: body.slice(0, cut), tail: body.slice(cut) };
 };
 import MediaImage from '@/components/base/MediaImage.vue';
+import AppIcon from '@/components/base/AppIcon.vue';
 const props = defineProps({
   canteenId: { type: String, required: true },
   stalls: { type: Array, required: true },
   ownerId: { type: String, default: '' },
+  mobileApp: { type: Boolean, default: false },
 });
 const active = ref('');
 const viewport = ref(null);
@@ -163,7 +166,7 @@ onBeforeUnmount(() => {
 });
 </script>
 <template>
-  <div class="canteen-menu">
+  <div class="canteen-menu" :class="{ 'is-mobile-app': mobileApp }">
     <nav ref="navigation" class="canteen-menu__nav" aria-label="档口">
       <button
         v-for="stall in stalls"
@@ -201,8 +204,8 @@ onBeforeUnmount(() => {
               params: { canteenId, stallId: stall.id },
             }"
             :aria-label="`${stall.name}档口详情`"
-            >详情 ›</RouterLink
-          >
+            ><span>详情</span><AppIcon name="chevronRight"
+          /></RouterLink>
         </header>
         <p
           v-if="!rows[stall.id] || rows[stall.id].status === 'loading'"
@@ -238,13 +241,22 @@ onBeforeUnmount(() => {
             fit="cover"
             :src="dish.coverImageUrl || ''"
             alt=""
-            empty=""
+            empty="待实拍"
           />
           <div class="canteen-menu__dish-copy">
             <h3>{{ dish.name }}</h3>
             <p v-if="dish.description" class="canteen-menu__description">
               {{ dish.description }}
             </p>
+            <div v-if="dish.tags?.length" class="canteen-menu__tags">
+              <span
+                v-for="badge in dishTagBadges(dish.tags, undefined, 3)"
+                :key="badge.code"
+                class="canteen-menu__tag"
+              >
+                {{ badge.label }}
+              </span>
+            </div>
             <small
               class="canteen-menu__rating"
               :class="{ 'is-rated': dish.averageScore != null }"
@@ -351,6 +363,8 @@ onBeforeUnmount(() => {
 .canteen-menu header a {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  gap: 2px;
   min-height: 30px;
   padding: 0 10px;
   border-radius: var(--ft-radius-pill);
@@ -359,6 +373,7 @@ onBeforeUnmount(() => {
   color: var(--ft-color-text-muted);
   font-size: 12px;
   font-weight: 600;
+  line-height: 1.2;
 }
 .canteen-menu header a:hover {
   color: var(--ft-color-primary);
@@ -449,6 +464,48 @@ onBeforeUnmount(() => {
   background: transparent;
   border: 1px solid var(--ft-border-control);
   cursor: pointer;
+}
+.canteen-menu__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0 0 4px;
+}
+.canteen-menu__tag {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--zine-paper-card-alt);
+  color: var(--ft-color-text-muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+.canteen-menu.is-mobile-app {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+  grid-template-columns: 90px minmax(0, 1fr);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.canteen-menu.is-mobile-app .canteen-menu__nav,
+.canteen-menu.is-mobile-app .canteen-menu__dishes {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.canteen-menu.is-mobile-app .canteen-menu__nav::-webkit-scrollbar,
+.canteen-menu.is-mobile-app .canteen-menu__dishes::-webkit-scrollbar {
+  display: none;
+}
+.canteen-menu.is-mobile-app .canteen-menu__nav button {
+  padding: 12px 8px 12px 10px;
+}
+.canteen-menu.is-mobile-app .canteen-menu__section {
+  padding: 0 12px 12px;
+}
+.canteen-menu.is-mobile-app .canteen-menu__dishes {
+  padding-bottom: calc(16px + var(--app-mobile-safe-bottom));
 }
 @media (max-width: 768px) {
   .canteen-menu {

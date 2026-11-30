@@ -1,18 +1,22 @@
 <script setup>
 import VenueRatingSummary from '@/components/venue/VenueRatingSummary.vue';
-import { computed, watch } from 'vue';
+import { computed, onBeforeUnmount, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { useAsyncData } from '@/composables/useAsyncData.js';
 import { fetchStalls, fetchStallDishes } from '@/api/canteen.api.js';
 import { ApiError } from '@/api/http.js';
 import { useCatalogSearch } from '@/composables/useCatalogSearch.js';
+import { useAppShell, useMobileTitle } from '@/composables/useAppShell.js';
 import CatalogSearch from '@/components/canteen/CatalogSearch.vue';
 import DishPriceCard from '@/components/canteen/DishPriceCard.vue';
 import LoadingState from '@/components/base/LoadingState.vue';
 import EmptyState from '@/components/base/EmptyState.vue';
 import ErrorState from '@/components/base/ErrorState.vue';
+import AppIcon from '@/components/base/AppIcon.vue';
 import CatalogQuickActions from '@/components/admin/CatalogQuickActions.vue';
 const route = useRoute();
+const { isMobileApp } = useAppShell();
+const { setMobileTitle, clearMobileTitle } = useMobileTitle();
 const canteenId = computed(() => String(route.params.canteenId));
 const stallId = computed(() => String(route.params.stallId));
 const {
@@ -60,19 +64,27 @@ const sortedDishes = computed(() =>
     (a, b) => (b.averageScore ?? -1) - (a.averageScore ?? -1),
   ),
 );
+watch(
+  () => stall.value?.name,
+  (name) => {
+    if (name) setMobileTitle(route.path, name);
+  },
+  { immediate: true },
+);
+onBeforeUnmount(() => clearMobileTitle(route.path));
 </script>
 <template>
-  <div class="stall-detail">
-    <nav class="stall-detail__back">
+  <div class="stall-detail" :class="{ 'is-mobile-app': isMobileApp }">
+    <nav v-if="!isMobileApp" class="stall-detail__back">
       <RouterLink :to="{ name: 'canteenDetail', params: { canteenId } }"
-        >← 返回食堂</RouterLink
+        ><AppIcon name="arrowLeft" /><span>返回食堂</span></RouterLink
       >
     </nav>
     <LoadingState v-if="loading" />
     <ErrorState v-else-if="error" :description="error.message" @retry="load" />
     <template v-else-if="data">
-      <header class="stall-detail__hero torn-edge">
-        <span class="sticker sticker--r-1">档口菜单</span>
+      <header class="stall-detail__hero" :class="{ 'torn-edge': !isMobileApp }">
+        <span v-if="!isMobileApp" class="sticker sticker--r-1">档口菜单</span>
         <h1 class="section-title">{{ data.stall.name }}</h1>
         <CatalogQuickActions
           :id="stallId"
@@ -82,6 +94,7 @@ const sortedDishes = computed(() =>
           @images-changed="load"
         />
         <img
+          v-if="!isMobileApp"
           src="@/assets/images/decoration02/C/illustrations/C_doodle-food-bowl.png"
           alt=""
           class="stall-detail__hero-doodle"
@@ -100,8 +113,8 @@ const sortedDishes = computed(() =>
               name: 'campusMap',
               query: { hall: canteenId, navigate: '1' },
             }"
-            >去这里 ›</RouterLink
-          >
+            ><span>去这里</span><AppIcon name="chevronRight"
+          /></RouterLink>
           <RouterLink
             class="button-ink"
             :to="{ name: 'dishSubmission', params: { canteenId, stallId } }"
@@ -109,7 +122,7 @@ const sortedDishes = computed(() =>
           >
         </div>
       </header>
-      <div class="section-rule">
+      <div v-if="!isMobileApp" class="section-rule">
         <span class="section-rule__index">04</span>
         <span class="section-rule__line"></span>
       </div>
@@ -170,8 +183,12 @@ const sortedDishes = computed(() =>
     margin-bottom: var(--ft-space-3);
 
     a {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
       color: var(--ft-color-primary);
       font-weight: 700;
+      line-height: 1.2;
       text-decoration: none;
     }
   }
@@ -248,6 +265,31 @@ const sortedDishes = computed(() =>
     &__list {
       grid-template-columns: 1fr;
     }
+  }
+}
+
+.stall-detail.is-mobile-app {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 12px 14px 24px;
+
+  .stall-detail__hero {
+    padding: 14px;
+    border-radius: 14px;
+    border: 1px solid var(--ft-border-subtle);
+    background: var(--zine-paper-card-alt);
+    margin-bottom: 12px;
+
+    h1 {
+      font-size: 20px;
+      margin: 0 0 6px;
+    }
+  }
+
+  .stall-detail__list {
+    grid-template-columns: 1fr;
+    gap: 10px;
   }
 }
 </style>

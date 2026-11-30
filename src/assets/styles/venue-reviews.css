@@ -4,9 +4,12 @@
   overflow-wrap: anywhere;
 }
 .venue-page__back {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   min-height: 44px;
   color: var(--ft-color-primary);
+  line-height: 1.2;
 }
 .venue-page__summary,
 .venue-page__toolbar {

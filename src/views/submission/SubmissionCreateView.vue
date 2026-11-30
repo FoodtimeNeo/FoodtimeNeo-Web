@@ -17,6 +17,7 @@ import ImageFileField from '@/components/submission/ImageFileField.vue';
 import InkButton from '@/components/base/InkButton.vue';
 import LoadingState from '@/components/base/LoadingState.vue';
 import ErrorState from '@/components/base/ErrorState.vue';
+import AppIcon from '@/components/base/AppIcon.vue';
 const route = useRoute();
 const auth = useAuthStore();
 const kind = route.meta.submissionKind;
@@ -153,7 +154,9 @@ async function submit() {
 </script>
 <template>
   <div class="submission-page">
-    <RouterLink :to="back">← 返回</RouterLink>
+    <RouterLink class="submission-page__back" :to="back"
+      ><AppIcon name="arrowLeft" /><span>返回</span></RouterLink
+    >
     <div class="section-rule">
       <span class="section-rule__index">10</span
       ><span class="section-rule__line"></span>
@@ -287,6 +290,12 @@ async function submit() {
   padding: var(--ft-space-3);
   margin: auto;
   overflow-wrap: anywhere;
+}
+.submission-page__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  line-height: 1.2;
 }
 .submission-page__target {
   width: fit-content;

@@ -12,6 +12,7 @@ import {
 } from '@/api/message.api.js';
 import { formatTime } from '@/utils/recordLabels.js';
 import NoticeDialog from '@/components/NoticeDialog.vue';
+import AppIcon from '@/components/base/AppIcon.vue';
 import BackLink from '@/components/base/BackLink.vue';
 import NoticeMarkdown from '@/components/NoticeMarkdown.vue';
 import { noticeHeading } from '@/utils/noticeMarkdown.js';
@@ -29,9 +30,11 @@ import {
   fetchConversationUnread,
 } from '@/api/directMessage.api.js';
 import MediaImage from '@/components/base/MediaImage.vue';
+import { useAppShell } from '@/composables/useAppShell.js';
 
 const refreshInbox = inject('refreshInbox', () => {});
 const router = useRouter();
+const { isMobileApp } = useAppShell();
 
 const tab = ref('notices');
 
@@ -173,16 +176,30 @@ async function openMessage(row) {
 </script>
 
 <template>
-  <div class="inbox-page">
-    <BackLink />
-    <div class="section-rule">
-      <span class="section-rule__index">08</span
-      ><span class="section-rule__line"></span>
+  <div class="inbox-page" :class="{ 'is-mobile-app': isMobileApp }">
+    <template v-if="!isMobileApp">
+      <BackLink />
+      <div class="section-rule">
+        <span class="section-rule__index">08</span
+        ><span class="section-rule__line"></span>
+      </div>
+      <h1 class="section-title">
+        消息<span class="zine-highlight">信箱</span>
+      </h1>
+      <RouterLink class="button-ink" :to="{ name: 'userSearch' }"
+        >搜索用户</RouterLink
+      >
+    </template>
+    <div v-else class="inbox-page__mobile-bar">
+      <span class="inbox-page__mobile-hint">公告 · 互动提醒 · 私信会话</span>
+      <RouterLink
+        class="inbox-page__mobile-search"
+        :to="{ name: 'userSearch' }"
+      >
+        <span>找同学</span>
+        <AppIcon name="chevronRight" class="inbox-page__mobile-search-icon" />
+      </RouterLink>
     </div>
-    <h1 class="section-title">消息<span class="zine-highlight">信箱</span></h1>
-    <RouterLink class="button-ink" :to="{ name: 'userSearch' }"
-      >搜索用户</RouterLink
-    >
 
     <div class="inbox-page__tabs" role="tablist" aria-label="信箱分类">
       <button
@@ -415,11 +432,16 @@ async function openMessage(row) {
   margin: 16px 0 24px;
 }
 .inbox-page__tabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
   min-height: 44px;
   padding: 8px 20px;
   border: 1px solid var(--ft-color-text);
   background: var(--zine-paper-card);
   font-weight: 700;
+  line-height: 1.2;
   cursor: pointer;
 }
 .inbox-page__tabs button.is-active {
@@ -575,15 +597,99 @@ async function openMessage(row) {
   mask-image: linear-gradient(to bottom, #000 72%, transparent);
 }
 .inbox-page__item button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-height: 44px;
   margin-top: 8px;
   padding: 8px 16px;
   border: 1px solid var(--ft-color-text);
   background: rgb(var(--ft-overlay-paper-rgb) / 72%);
+  line-height: 1.2;
   cursor: pointer;
 }
 .inbox-page__item button:disabled {
   opacity: 0.5;
   cursor: default;
+}
+.inbox-page__mobile-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 0 8px;
+}
+.inbox-page__mobile-hint {
+  font-size: 12px;
+  color: var(--ft-color-text-muted);
+}
+.inbox-page__mobile-search {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--zine-stamp-red-soft);
+  color: var(--ft-color-primary);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.inbox-page__mobile-search-icon {
+  width: 14px;
+  height: 14px;
+}
+.inbox-page.is-mobile-app {
+  padding: 10px 14px 24px;
+  max-width: none;
+  margin: 0;
+}
+.inbox-page.is-mobile-app .inbox-page__tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 4px 0 14px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--zine-paper-card-alt);
+  border: 1px solid var(--ft-border-subtle);
+}
+.inbox-page.is-mobile-app .inbox-page__tabs button {
+  min-height: 38px;
+  padding: 6px 6px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ft-color-text-muted);
+  font-size: 13px;
+  box-shadow: none;
+}
+.inbox-page.is-mobile-app .inbox-page__tabs button.is-active {
+  background: var(--zine-paper-card);
+  color: var(--ft-color-primary);
+  box-shadow: 0 1px 4px rgb(58 36 24 / 10%);
+}
+.inbox-page.is-mobile-app .inbox-page__item,
+.inbox-page.is-mobile-app .inbox-page__chat {
+  border-radius: 14px;
+  border: 1px solid var(--ft-border-subtle);
+  background: var(--zine-paper-card-alt);
+  margin-bottom: 10px;
+}
+.inbox-page.is-mobile-app .inbox-page__item.is-unread {
+  border-color: rgb(201 52 30 / 42%);
+  background: var(--zine-paper-card);
+}
+.inbox-page.is-mobile-app .inbox-page__item button {
+  min-height: 36px;
+  padding: 6px 14px;
+  margin-right: 8px;
+  border-radius: 10px;
+  border: 1px solid var(--ft-border-control);
+  background: var(--zine-paper-card);
+  font-size: 13px;
+  font-weight: 600;
 }
 </style>

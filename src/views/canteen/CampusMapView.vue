@@ -10,6 +10,7 @@ import {
 import { useRoute, useRouter } from 'vue-router';
 import { fetchCanteens } from '@/api/canteen.api.js';
 import { useAsyncData } from '@/composables/useAsyncData.js';
+import { useAppShell } from '@/composables/useAppShell.js';
 import { useCampusLocation } from '@/composables/useCampusLocation.js';
 import {
   availableMapHalls,
@@ -26,6 +27,7 @@ import {
   formatWalkSummary,
 } from '@/utils/campusProjection.js';
 import { createCampusNavigator } from '@/utils/campusNavigator.js';
+import AppIcon from '@/components/base/AppIcon.vue';
 import model from '@/assets/campus-map/regions.json';
 import calibration from '@/assets/campus-map/calibration.json';
 import graph from '@/assets/campus-map/campus-graph.json';
@@ -33,6 +35,7 @@ import image from '@/assets/campus-map/campus-map.webp';
 
 const route = useRoute();
 const router = useRouter();
+const { isMobileApp } = useAppShell();
 const svg = ref(null);
 const projection = createCampusProjection(calibration);
 const navigator = createCampusNavigator(graph);
@@ -473,8 +476,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="campus-map">
-    <header class="campus-map__header">
+  <section class="campus-map" :class="{ 'is-mobile-app': isMobileApp }">
+    <header v-if="!isMobileApp" class="campus-map__header">
       <h1 class="section-title">食堂地图</h1>
       <div class="campus-map__tools">
         <RouterLink class="button-ink" :to="{ name: 'canteenList' }"
@@ -664,7 +667,7 @@ onBeforeUnmount(() => {
           target="_blank"
           rel="noopener noreferrer"
         >
-          外部地图 ↗
+          <span>外部地图</span><AppIcon name="arrowUpRight" />
         </a>
       </div>
 
@@ -732,11 +735,12 @@ onBeforeUnmount(() => {
             class="campus-map__steps-toggle"
             @click="stepsExpanded = !stepsExpanded"
           >
-            {{
+            <span>{{
               stepsExpanded
-                ? '收起步骤 ⌃'
-                : `展开全部 ${routePlan.steps.length} 步 ⌄`
-            }}
+                ? '收起步骤'
+                : `展开全部 ${routePlan.steps.length} 步`
+            }}</span>
+            <AppIcon :name="stepsExpanded ? 'chevronUp' : 'chevronDown'" />
           </button>
           <ol v-if="stepsExpanded" class="campus-map__step-list">
             <li
@@ -761,8 +765,9 @@ onBeforeUnmount(() => {
           :key="hall.id"
           class="button-ink"
           :to="{ name: 'canteenDetail', params: { canteenId: hall.id } }"
-          >{{ hall.name }} →</RouterLink
-        >
+          ><span>{{ hall.name }}</span
+          ><AppIcon name="arrowRight"
+        /></RouterLink>
       </div>
       <p v-else class="campus-map__empty-note">暂未录入档口菜单</p>
     </article>
@@ -980,6 +985,9 @@ onBeforeUnmount(() => {
   z-index: 6;
 }
 .campus-map__controls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-width: 40px;
   min-height: 38px;
   padding: 6px 8px;
@@ -990,6 +998,7 @@ onBeforeUnmount(() => {
   font: inherit;
   font-weight: 700;
   font-size: 12px;
+  line-height: 1.2;
   cursor: pointer;
 }
 .campus-map__controls button.is-located {
@@ -1003,6 +1012,9 @@ onBeforeUnmount(() => {
   gap: 8px;
 }
 .campus-map__regions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-height: 36px;
   padding: 6px 14px;
   border: 1px solid var(--ft-border-control);
@@ -1012,6 +1024,7 @@ onBeforeUnmount(() => {
   font: inherit;
   font-size: 13px;
   font-weight: 600;
+  line-height: 1.2;
   cursor: pointer;
   transition:
     background var(--ft-transition-fast),
@@ -1108,6 +1121,9 @@ onBeforeUnmount(() => {
   gap: 6px;
 }
 .campus-map__start-chips button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-height: 28px;
   padding: 3px 10px;
   border: 1px solid var(--ft-border-control);
@@ -1116,6 +1132,7 @@ onBeforeUnmount(() => {
   color: var(--ft-color-text);
   font: inherit;
   font-size: 12px;
+  line-height: 1.2;
   cursor: pointer;
 }
 .campus-map__start-chips button[aria-pressed='true'] {
@@ -1139,13 +1156,21 @@ onBeforeUnmount(() => {
 }
 .campus-map__steps-toggle {
   justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   border: 0;
   padding: 2px 0;
   background: transparent;
   color: var(--ft-color-text-muted);
   font: inherit;
   font-size: 12px;
+  line-height: 1.2;
   cursor: pointer;
+}
+.campus-map__steps-toggle svg {
+  width: 14px;
+  height: 14px;
 }
 .campus-map__step-list {
   margin: 0;
@@ -1169,5 +1194,13 @@ onBeforeUnmount(() => {
     font-size: 11px;
     padding: 2px 7px;
   }
+}
+.campus-map.is-mobile-app {
+  max-width: none;
+  margin: 0;
+  padding: 10px 12px 20px;
+}
+.campus-map.is-mobile-app .campus-map__viewport {
+  border-radius: 14px;
 }
 </style>

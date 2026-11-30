@@ -3,6 +3,7 @@ import { ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { fetchCommunityAuthor, fetchAuthorPosts } from '@/api/community.api.js';
 import { useAsyncData } from '@/composables/useAsyncData.js';
+import AppIcon from '@/components/base/AppIcon.vue';
 import MediaImage from '@/components/base/MediaImage.vue';
 import CommunityPostCard from '@/components/community/CommunityPostCard.vue';
 import ErrorState from '@/components/base/ErrorState.vue';
@@ -48,7 +49,10 @@ function openPost(post) {
 
 <template>
   <main class="author">
-    <RouterLink :to="{ name: 'community' }">← 返回社区</RouterLink>
+    <RouterLink :to="{ name: 'community' }" class="author__back">
+      <AppIcon name="arrowLeft" class="author__back-icon" />
+      <span>返回社区</span>
+    </RouterLink>
     <LoadingState v-if="state.loading.value" />
     <ErrorState
       v-else-if="state.error.value"
@@ -96,6 +100,16 @@ function openPost(post) {
 .author {
   width: min(calc(100% - 2 * var(--zine-page-padding)), var(--page-max-width));
   margin: var(--ft-space-6) auto;
+}
+.author__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  line-height: 1.2;
+}
+.author__back-icon {
+  width: 15px;
+  height: 15px;
 }
 .author header {
   display: flex;

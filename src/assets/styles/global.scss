@@ -122,6 +122,32 @@ textarea {
   font: inherit;
 }
 
+select:not([multiple]):not([size]):not(.ft-select-custom) {
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  display: inline-flex;
+  align-items: center;
+  height: auto;
+  min-height: 40px;
+  padding: 9px 34px 9px 12px;
+  line-height: 1.35;
+  background-color: var(--zine-paper-card);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236e5547' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 16px 16px;
+}
+
+select:not([multiple]):not([size]):not(.ft-select-custom)::picker-icon {
+  display: none;
+}
+
+html[data-theme='dark']
+  select:not([multiple]):not([size]):not(.ft-select-custom) {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b8aea2' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
 code,
 kbd,
 pre,
@@ -306,15 +332,17 @@ samp {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--ft-space-1);
+  gap: 6px;
   min-height: 44px;
-  padding: 10px var(--ft-space-2);
+  padding: 8px var(--ft-space-2);
   border: 1px solid var(--ft-border-control);
   border-radius: var(--ft-radius-control);
   background: var(--ft-color-surface);
   box-shadow: 0 1px 2px rgb(58 36 24 / 8%);
   color: var(--ft-color-text);
   font-weight: 700;
+  line-height: 1.2;
+  vertical-align: middle;
   cursor: pointer;
   transition:
     transform var(--ft-transition-fast),
@@ -587,6 +615,20 @@ samp {
     scroll-behavior: auto !important;
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+html[data-shell='mobile'] {
+  scroll-padding-top: calc(56px + var(--app-mobile-safe-top));
+  scroll-padding-bottom: calc(68px + var(--app-mobile-safe-bottom));
+
+  body {
+    background: var(--zine-paper-card);
+  }
+
+  body::before,
+  body::after {
+    display: none;
   }
 }
 

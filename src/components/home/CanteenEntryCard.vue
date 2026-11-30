@@ -1,5 +1,6 @@
 <script setup>
 import MediaImage from '@/components/base/MediaImage.vue';
+import AppIcon from '@/components/base/AppIcon.vue';
 /**
  * 食堂入口卡片：封面 + 名称，点击进入食堂详情。
  * 纯展示，数据与跳转由父级决定（通过 RouterLink 的 to）。
@@ -47,7 +48,9 @@ defineProps({
           · {{ Number(canteen.stallCount) }} 个档口</template
         >
       </p>
-      <span class="canteen-entry__link handwrite">翻开看看 →</span>
+      <span class="canteen-entry__link handwrite"
+        ><span>翻开看看</span><AppIcon name="arrowRight"
+      /></span>
     </div>
   </RouterLink>
 </template>
@@ -143,12 +146,14 @@ defineProps({
   &__link {
     display: inline-flex;
     align-items: center;
+    gap: 4px;
     margin-top: auto;
     padding-top: 4px;
     color: var(--ft-color-primary);
     font-family: var(--ft-font-family);
     font-size: var(--ft-font-size-sm);
     font-weight: 700;
+    line-height: 1.2;
   }
 
   &__summary {

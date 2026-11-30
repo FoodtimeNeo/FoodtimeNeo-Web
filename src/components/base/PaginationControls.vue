@@ -149,18 +149,22 @@ watch([pages, () => props.page], measure, { flush: 'post' });
   white-space: nowrap;
 }
 button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
   min-height: 44px;
-  padding: 8px 10px;
+  padding: 0 12px;
   border: 1px solid var(--ft-color-text);
   border-radius: 12px;
   background: var(--zine-paper-card);
   color: var(--ft-color-text);
   font: inherit;
+  line-height: 1.2;
   cursor: pointer;
 }
 .pagination__numbers button {
-  padding: 8px 4px;
+  padding: 0 4px;
 }
 button[aria-current='page'] {
   background: var(--ft-color-primary);

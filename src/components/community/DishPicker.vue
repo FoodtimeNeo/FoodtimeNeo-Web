@@ -7,6 +7,7 @@ import {
 } from '@/api/canteen.api.js';
 import { useAsyncData } from '@/composables/useAsyncData.js';
 import { filterCatalogByName } from '@/composables/useCatalogSearch.js';
+import AppIcon from '@/components/base/AppIcon.vue';
 
 const selected = defineModel({ type: Object, default: null });
 const open = ref('');
@@ -92,12 +93,13 @@ function pick(item) {
         @click="open = open === level.key ? '' : level.key"
       >
         <span>{{ level.label }}</span>
-        <span
-          >{{ level.name || '请选择' }}
-          <span aria-hidden="true">{{
-            open === level.key ? '⌃' : '⌄'
-          }}</span></span
-        >
+        <span class="dish-picker__value">
+          <span>{{ level.name || '请选择' }}</span>
+          <AppIcon
+            :name="open === level.key ? 'chevronUp' : 'chevronDown'"
+            class="dish-picker__chevron"
+          />
+        </span>
       </button>
       <div v-if="open === level.key" class="dish-picker__panel">
         <input
@@ -162,7 +164,18 @@ function pick(item) {
   background: transparent;
   border: 0;
   color: var(--ft-color-text);
+  line-height: 1.25;
   cursor: pointer;
+}
+.dish-picker__value {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.dish-picker__chevron {
+  width: 15px;
+  height: 15px;
+  color: var(--ft-color-text-muted);
 }
 .dish-picker__trigger:disabled {
   opacity: 0.5;

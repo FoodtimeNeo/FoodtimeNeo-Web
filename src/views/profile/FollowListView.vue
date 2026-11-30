@@ -156,14 +156,21 @@ async function toggle(row) {
 }
 .follow-page__tabs {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
   margin: 12px 0 20px;
 }
 .follow-page__tabs a {
-  padding: 8px 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 18px;
   border: 1px solid var(--ft-color-text);
   border-radius: 999px;
   font-weight: 700;
+  line-height: 1.2;
 }
 .follow-page__tabs a.is-active {
   border-color: var(--zine-stamp-red);

@@ -9,6 +9,7 @@ import PaginationControls from '@/components/base/PaginationControls.vue';
 import LoadingState from '@/components/base/LoadingState.vue';
 import EmptyState from '@/components/base/EmptyState.vue';
 import ErrorState from '@/components/base/ErrorState.vue';
+import AppIcon from '@/components/base/AppIcon.vue';
 const route = useRoute();
 const params = computed(() => route.params);
 const {
@@ -39,7 +40,9 @@ watch(page, () => {
 <template>
   <div class="dish-gallery">
     <nav class="dish-gallery__back">
-      <RouterLink :to="{ name: 'dishDetail', params }">← 返回菜品</RouterLink>
+      <RouterLink :to="{ name: 'dishDetail', params }"
+        ><AppIcon name="arrowLeft" /><span>返回菜品</span></RouterLink
+      >
     </nav>
     <h1 class="section-title">图册</h1>
     <LoadingState v-if="loading" />
@@ -94,8 +97,12 @@ watch(page, () => {
     margin-bottom: var(--ft-space-3);
 
     a {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
       color: var(--ft-color-primary);
       font-weight: 700;
+      line-height: 1.2;
       text-decoration: none;
     }
   }

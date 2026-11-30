@@ -3,6 +3,17 @@ defineProps({ name: { type: String, default: 'note' } });
 const paths = {
   folder: 'M3 7V5h6l2 2h10v13H3ZM3 10h18',
   chevronDown: 'm6 9 6 6 6-6',
+  chevronUp: 'm18 15-6-6-6 6',
+  chevronLeft: 'm15 6-6 6 6 6',
+  chevronRight: 'm9 6 6 6-6 6',
+  arrowLeft: 'M19 12H5m6 6-6-6 6-6',
+  arrowRight: 'M5 12h14m-6-6 6 6-6 6',
+  arrowUpRight: 'M7 17 17 7M9 7h8v8',
+  plus: 'M12 5v14M5 12h14',
+  camera:
+    'M4 8h3l1.5-2h7L17 8h3a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 20 20H4a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 4 8Zm8 2.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z',
+  sparkles:
+    'M12 3l1.8 4.6L18.5 9.5l-4.7 1.9L12 16l-1.8-4.6-4.7-1.9 4.7-1.9L12 3Zm6.5 11.5.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9.9-2.1Z',
   home: 'm3 10 9-7 9 7M5 9v12h14V9M9 21v-7h6v7',
   canteen: 'M4 11h16M5 11a7 7 0 0 0 14 0M9 7V4m3 3V3m3 4V4M7 21h10',
   community:
@@ -39,10 +50,11 @@ const paths = {
 </script>
 <template>
   <svg
+    class="app-icon"
     viewBox="0 0 24 24"
     fill="none"
     stroke="currentColor"
-    stroke-width="1.7"
+    stroke-width="1.8"
     stroke-linecap="round"
     stroke-linejoin="round"
     aria-hidden="true"
@@ -50,3 +62,12 @@ const paths = {
     <path :d="paths[name] || paths.note" />
   </svg>
 </template>
+<style scoped>
+:where(.app-icon) {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+</style>

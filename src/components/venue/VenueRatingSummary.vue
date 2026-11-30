@@ -1,6 +1,7 @@
 <script setup>
 import { useAsyncData } from '@/composables/useAsyncData.js';
 import { fetchVenueRating } from '@/api/venue-review.api.js';
+import AppIcon from '@/components/base/AppIcon.vue';
 const props = defineProps({
   type: { type: String, required: true },
   targetId: { type: String, required: true },
@@ -12,11 +13,16 @@ const { data, error, load } = useAsyncData((options) =>
 <template>
   <div class="venue-summary">
     <template v-if="data">
-      <span v-if="data.averageScore !== null" class="zine-rating-stamp">{{
-        Number(data.averageScore).toFixed(1)
-      }}</span>
+      <span
+        v-if="
+          data.averageScore != null &&
+          Number.isFinite(Number(data.averageScore))
+        "
+        class="zine-rating-stamp"
+        >{{ Number(data.averageScore).toFixed(1) }}</span
+      >
       <span v-else>暂无评分</span>
-      <span>{{ data.reviewCount }} 条评价</span>
+      <span>{{ data.reviewCount ?? 0 }} 条评价</span>
     </template>
     <p v-else-if="error" role="alert">
       评分暂时无法加载
@@ -26,8 +32,8 @@ const { data, error, load } = useAsyncData((options) =>
     <RouterLink
       class="review-action"
       :to="{ name: 'venueReviews', params: { type, targetId } }"
-      >查看评论 →</RouterLink
-    >
+      ><span>查看评论</span><AppIcon name="arrowRight"
+    /></RouterLink>
     <RouterLink
       class="button-ink"
       :to="{ name: 'venueReviewCreate', params: { type, targetId } }"
@@ -42,6 +48,12 @@ const { data, error, load } = useAsyncData((options) =>
   align-items: center;
   gap: 12px;
   margin: 16px 0;
+}
+.venue-summary .review-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  line-height: 1.2;
 }
 small {
   display: block;

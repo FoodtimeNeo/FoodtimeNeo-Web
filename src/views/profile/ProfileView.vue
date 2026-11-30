@@ -12,11 +12,14 @@ import InkButton from '@/components/base/InkButton.vue';
 import ProfileEditor from './ProfileEditor.vue';
 import AppIcon from '@/components/base/AppIcon.vue';
 import AppearancePicker from '@/components/base/AppearancePicker.vue';
+import ShellModePicker from '@/components/base/ShellModePicker.vue';
 import IosInstallSteps from '@/components/common/IosInstallSteps.vue';
 import SchoolEmailBinder from '@/components/profile/SchoolEmailBinder.vue';
 import { isIosDevice, isStandaloneMode } from '@/utils/iosPwa.js';
+import { useAppShell } from '@/composables/useAppShell.js';
 const auth = useAuthStore();
 const router = useRouter();
+const { isMobileApp } = useAppShell();
 const showIosHomeGuide = isIosDevice() && !isStandaloneMode();
 const {
   data: profile,
@@ -120,8 +123,8 @@ async function logout() {
 }
 </script>
 <template>
-  <div class="profile-page">
-    <header class="profile-page__top">
+  <div class="profile-page" :class="{ 'is-mobile-app': isMobileApp }">
+    <header v-if="!isMobileApp" class="profile-page__top">
       <h1>我的</h1>
       <RouterLink :to="{ name: 'inboxView' }" aria-label="消息信箱"
         ><AppIcon name="inbox"
@@ -190,15 +193,14 @@ async function logout() {
             :key="link.label"
             :to="link.to"
             ><AppIcon :name="link.icon" /><span>{{ link.label }}</span
-            ><span
+            ><AppIcon
               v-if="group.id === 'account'"
+              name="chevronRight"
               class="profile-page__chevron"
-              aria-hidden="true"
-              >›</span
-            ></RouterLink
-          >
+          /></RouterLink>
         </div>
         <AppearancePicker v-if="group.id === 'account'" />
+        <ShellModePicker v-if="group.id === 'account'" />
       </section>
     </nav>
     <details v-if="showIosHomeGuide" class="profile-page__account-details">
@@ -397,7 +399,9 @@ async function logout() {
   height: 20px;
   color: var(--ft-color-text);
 }
-.profile-page__chevron {
+.profile-page__group--list .profile-page__chevron {
+  width: 16px;
+  height: 16px;
   margin-left: auto;
   color: var(--ft-color-text-muted);
 }
@@ -425,6 +429,35 @@ async function logout() {
   width: 100%;
   color: var(--ft-color-danger);
   border-color: var(--ft-border-control);
+}
+.profile-page.is-mobile-app {
+  padding: 12px 14px 20px;
+  max-width: none;
+  margin: 0;
+}
+.profile-page.is-mobile-app .profile-page__identity {
+  margin-top: 0;
+  padding: 16px 14px 12px;
+  gap: 14px;
+}
+.profile-page.is-mobile-app .profile-page__avatar {
+  flex: 0 0 60px;
+  width: 60px;
+  height: 60px;
+}
+.profile-page.is-mobile-app .profile-page__identity h2 {
+  font-size: 19px;
+}
+.profile-page.is-mobile-app .profile-page__group {
+  padding: 12px 12px 10px;
+  box-shadow: none;
+}
+.profile-page.is-mobile-app .profile-page__follows {
+  box-shadow: none;
+}
+.profile-page.is-mobile-app .profile-page__logout {
+  min-height: 46px;
+  border-radius: 12px;
 }
 @media (max-width: 360px) {
   .profile-page__entries {

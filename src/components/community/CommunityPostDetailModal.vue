@@ -22,6 +22,7 @@ import {
   setPostFavorite,
 } from '@/api/community.api.js';
 import CommunityCommentSection from './CommunityCommentSection.vue';
+import AppIcon from '@/components/base/AppIcon.vue';
 import ReportButton from '@/components/base/ReportButton.vue';
 import DishLink from '@/components/canteen/DishLink.vue';
 import CommunityPinManager from './CommunityPinManager.vue';
@@ -524,7 +525,7 @@ async function removePost() {
                 aria-label="返回"
                 @click="close"
               >
-                ←
+                <AppIcon name="chevronLeft" class="mobile-header-btn__icon" />
               </button>
               <div class="mobile-header-author">
                 <img
@@ -586,7 +587,7 @@ async function removePost() {
                   aria-label="分享"
                   @click="handleShare"
                 >
-                  ↗
+                  <AppIcon name="arrowUpRight" class="mobile-share-btn__icon" />
                 </button>
               </div>
             </header>
@@ -1733,12 +1734,21 @@ async function removePost() {
     z-index: 10;
 
     .mobile-header-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 36px;
+      height: 36px;
       border: 0;
       background: none;
-      font-size: 24px;
       cursor: pointer;
       color: var(--ft-color-text);
-      padding: 4px 8px;
+      padding: 0;
+
+      &__icon {
+        width: 22px;
+        height: 22px;
+      }
     }
 
     .mobile-header-author {
@@ -1779,13 +1789,18 @@ async function removePost() {
     }
 
     .mobile-follow-btn {
-      padding: 4px 14px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 28px;
+      padding: 0 12px;
       border-radius: 999px;
       border: 1px solid var(--ft-color-primary, #e60026);
       background: var(--zine-paper-card);
       color: var(--ft-color-primary, #e60026);
       font-size: 12px;
       font-weight: 600;
+      line-height: 1.2;
 
       &.is-following {
         border-color: var(--ft-color-border);
@@ -1794,20 +1809,35 @@ async function removePost() {
     }
 
     .mobile-delete-btn {
-      padding: 4px 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 28px;
+      padding: 0 10px;
       border-radius: 6px;
       border: 1px solid #ffccd2;
       background: var(--ft-color-surface);
       color: var(--ft-color-primary, #e60026);
       font-size: 12px;
+      line-height: 1.2;
     }
 
     .mobile-share-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
       border: 0;
       background: none;
-      font-size: 18px;
       color: var(--ft-color-text);
+      padding: 0;
       cursor: pointer;
+
+      &__icon {
+        width: 19px;
+        height: 19px;
+      }
     }
   }
 

@@ -3,6 +3,7 @@ import { computed, provide, watch, onMounted, onUnmounted } from 'vue';
 import { RouterView } from 'vue-router';
 import { pageIdentity } from '@/utils/pageIdentity.js';
 import DefaultLayout from '@/layouts/DefaultLayout.vue';
+import MobileAppLayout from '@/layouts/MobileAppLayout.vue';
 import BlankLayout from '@/layouts/BlankLayout.vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import NoticeDialog from '@/components/NoticeDialog.vue';
@@ -10,6 +11,7 @@ import VersionUpdateStatus from '@/components/common/VersionUpdateStatus.vue';
 import { useAuthStore } from '@/store/useAuthStore.js';
 import { useInboxStore } from '@/store/useInboxStore.js';
 import { useLoginNotice } from '@/composables/useLoginNotice.js';
+import { useAppShell } from '@/composables/useAppShell.js';
 import { fetchUnreadNoticeCount } from '@/api/notice.api.js';
 import { fetchUnreadMessageCount } from '@/api/message.api.js';
 import { fetchConversationUnread } from '@/api/directMessage.api.js';
@@ -18,15 +20,16 @@ import { syncAppBadge } from '@/utils/iosPwa.js';
 const auth = useAuthStore();
 const inbox = useInboxStore();
 const loginNotice = useLoginNotice();
+const { isMobileApp } = useAppShell();
 onUnmounted(() => {
   generation++;
   document.removeEventListener('visibilitychange', refreshVisibleInbox);
 });
-const layouts = {
-  blank: BlankLayout,
-  admin: AdminLayout,
-  default: DefaultLayout,
-};
+function resolveLayout(route) {
+  if (route.meta.layout === 'blank') return BlankLayout;
+  if (route.meta.layout === 'admin') return AdminLayout;
+  return isMobileApp.value ? MobileAppLayout : DefaultLayout;
+}
 let generation = 0;
 let lastInboxRefresh = 0;
 async function refreshInbox() {
@@ -85,11 +88,16 @@ function closePopup(visible) {
 <template>
   <VersionUpdateStatus />
   <RouterView v-slot="{ Component, route }">
-    <component :is="layouts[route.meta.layout] ?? DefaultLayout">
+    <component :is="resolveLayout(route)">
       <KeepAlive
         :key="actorKey"
-        :include="['HomeView', 'CanteenListView']"
-        :max="2"
+        :include="[
+          'HomeView',
+          'CanteenListView',
+          'CommunityFeedView',
+          'ProfileView',
+        ]"
+        :max="4"
       >
         <component
           :is="Component"
