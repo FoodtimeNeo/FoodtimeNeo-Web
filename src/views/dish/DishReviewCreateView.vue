@@ -1,5 +1,12 @@
 <script setup>
-import { nextTick, onUnmounted, reactive, ref } from 'vue';
+import {
+  nextTick,
+  onBeforeUnmount,
+  onUnmounted,
+  reactive,
+  ref,
+  watch,
+} from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import { fetchDish } from '@/api/dish.api.js';
@@ -7,13 +14,17 @@ import { ApiError } from '@/api/http.js';
 import { createReview } from '@/api/review.api.js';
 import { uploadImage, submitPhoto } from '@/api/submission.api.js';
 import { useAsyncData } from '@/composables/useAsyncData.js';
+import { useAppShell, useMobileTitle } from '@/composables/useAppShell.js';
 import StarRatingInput from '@/components/review/StarRatingInput.vue';
 import ImageFileField from '@/components/submission/ImageFileField.vue';
 import InkButton from '@/components/base/InkButton.vue';
 import LoadingState from '@/components/base/LoadingState.vue';
 import ErrorState from '@/components/base/ErrorState.vue';
+import AppIcon from '@/components/base/AppIcon.vue';
 const route = useRoute();
 const router = useRouter();
+const { isMobileApp } = useAppShell();
+const { setMobileTitle, clearMobileTitle } = useMobileTitle();
 const params = {
   canteenId: String(route.params.canteenId),
   stallId: String(route.params.stallId),
@@ -161,18 +172,27 @@ async function submitReview() {
     if (active) submitting.value = false;
   }
 }
+onBeforeUnmount(() => clearMobileTitle(route.path));
+watch(
+  () => dish.value?.name,
+  (name) => {
+    setMobileTitle(route.path, name ? `点评 · ${name}` : '写点评');
+  },
+  { immediate: true },
+);
 </script>
 <template>
-  <div class="review-create">
+  <div class="review-create" :class="{ 'is-mobile-app': isMobileApp }">
     <RouterLink
+      v-if="!isMobileApp"
       class="review-create__back"
       :to="{ name: 'dishDetail', params }"
       :title="`返回${dish?.name || '菜品'}`"
     >
-      <span class="review-create__back-arrow" aria-hidden="true">←</span>
+      <AppIcon name="arrowLeft" class="review-create__back-arrow" />
       <span>返回{{ dish?.name || '菜品' }}</span>
     </RouterLink>
-    <header class="review-create__header">
+    <header v-if="!isMobileApp" class="review-create__header">
       <h1 class="section-title">写点评</h1>
       <img
         src="@/assets/images/decoration02/A/illustrations/A_food-tray-lineart.png"
@@ -424,6 +444,21 @@ async function submitReview() {
       padding: var(--app-mobile-card-padding);
       box-shadow: var(--app-mobile-shadow);
     }
+  }
+}
+
+.review-create.is-mobile-app {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 12px 14px 28px;
+
+  .review-create__paper {
+    margin-top: 0;
+    padding: 14px;
+    border-radius: 14px;
+    border: 1px solid var(--ft-border-subtle);
+    box-shadow: none;
   }
 }
 </style>

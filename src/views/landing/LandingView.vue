@@ -2,6 +2,7 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAuthStore } from '@/store/useAuthStore.js';
+import AppIcon from '@/components/base/AppIcon.vue';
 import TestingApkDownload from '@/components/common/TestingApkDownload.vue';
 import IosInstallSteps from '@/components/common/IosInstallSteps.vue';
 import { isIosDevice, isStandaloneMode } from '@/utils/iosPwa.js';
@@ -181,7 +182,8 @@ function goToWeb() {
                     />
                   </svg>
                 </span>
-                <span class="btn-text">下载安卓安装包 · 正式版 ➔</span>
+                <span class="btn-text">下载安卓安装包 · 正式版</span>
+                <AppIcon name="arrowRight" class="btn-arrow" />
               </a>
 
               <div class="action-secondary-group">
@@ -193,7 +195,7 @@ function goToWeb() {
                   @click="goToWeb"
                 >
                   <span>进入网页端</span>
-                  <span class="btn-arrow" aria-hidden="true">→</span>
+                  <AppIcon name="arrowRight" class="btn-arrow" />
                 </button>
 
                 <!-- 苹果保存到桌面（Web App）按键 -->
@@ -214,12 +216,11 @@ function goToWeb() {
                   <span>{{
                     inStandalone ? '已保存至主屏幕 ✓' : '苹果保存到桌面'
                   }}</span>
-                  <span
+                  <AppIcon
                     v-if="!inStandalone"
+                    name="arrowRight"
                     class="btn-arrow"
-                    aria-hidden="true"
-                    >→</span
-                  >
+                  />
                 </button>
               </div>
             </div>
@@ -230,7 +231,8 @@ function goToWeb() {
               class="install-guide-link handwrite"
               @click="openInstallGuide('android')"
             >
-              查看安装说明 ➔
+              <span>查看安装说明</span>
+              <AppIcon name="arrowRight" class="btn-arrow" />
             </button>
           </div>
           <p class="apk-meta-line">
@@ -351,6 +353,17 @@ function goToWeb() {
             <button
               type="button"
               role="tab"
+              :aria-selected="guideTab === 'pwa'"
+              class="guide-tab-btn"
+              :class="{ 'is-active': guideTab === 'pwa' }"
+              data-testid="guide-tab-pwa"
+              @click="guideTab = 'pwa'"
+            >
+              安卓免装桌面版
+            </button>
+            <button
+              type="button"
+              role="tab"
               :aria-selected="guideTab === 'ios'"
               class="guide-tab-btn"
               :class="{ 'is-active': guideTab === 'ios' }"
@@ -379,6 +392,28 @@ function goToWeb() {
               </li>
             </ol>
           </template>
+          <template v-else-if="guideTab === 'pwa'">
+            <h3 id="guide-title" class="guide-modal-title handwrite">
+              安卓免安装 · 添加到主屏幕（1:1 移动 App 体验）
+            </h3>
+            <ol class="guide-steps-list">
+              <li>
+                <strong>1. 手机浏览器打开</strong>：用 Chrome / Edge /
+                系统浏览器访问
+                <code>bjtufoodtime.top</code
+                >，手机端将自动切换为与安卓客户端一致的移动 App 界面。
+              </li>
+              <li>
+                <strong>2. 添加到主屏幕</strong>：点击浏览器右上角菜单
+                <code>⋮</code> → 选择【安装应用】或【添加到主屏幕】。
+              </li>
+              <li>
+                <strong>3. 全屏即开即用</strong
+                >：桌面图标一键全屏启动，免手动更新，随时同步最新菜品与功能；也可在「我的
+                → 界面模式」自由切换移动版或桌面网页版。
+              </li>
+            </ol>
+          </template>
           <template v-else>
             <h3 id="guide-title" class="guide-modal-title handwrite">
               苹果添加到主屏幕说明
@@ -389,7 +424,7 @@ function goToWeb() {
           </template>
           <div class="guide-modal-actions">
             <button
-              v-if="guideTab === 'ios'"
+              v-if="guideTab === 'ios' || guideTab === 'pwa'"
               type="button"
               class="guide-secondary-btn"
               @click="
@@ -397,7 +432,7 @@ function goToWeb() {
                 goToWeb();
               "
             >
-              立即进入网页版
+              立即进入移动 App 网页版
             </button>
             <button
               type="button"
@@ -879,12 +914,23 @@ $c-tape-yellow: #f5e8b4;
         height: 30px;
       }
     }
+
+    .btn-arrow {
+      width: 22px;
+      height: 22px;
+      transition: transform 0.22s ease;
+    }
+
+    &:hover .btn-arrow {
+      transform: translateX(4px);
+    }
   }
 
   // 小黑色按键：“进入网页端”（与苹果保存到桌面并排，红黑纸白经典撞色）
   .zine-dark-web-btn {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 10px;
     background: $c-ink-dark-btn;
     color: #f7f4ee;
@@ -893,13 +939,15 @@ $c-tape-yellow: #f5e8b4;
     border-radius: 14px;
     font-size: 17px;
     font-weight: 700;
+    line-height: 1.2;
     white-space: nowrap;
     cursor: pointer;
     box-shadow: 0 6px 20px rgba(22, 18, 16, 0.32);
     transition: all 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
 
     .btn-arrow {
-      font-size: 18px;
+      width: 18px;
+      height: 18px;
       transition: transform 0.22s ease;
     }
 
@@ -922,6 +970,7 @@ $c-tape-yellow: #f5e8b4;
   .zine-ios-save-btn {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 8px;
     background: rgb(var(--ft-overlay-paper-rgb) / 0.96);
     color: $c-ink-dark-btn;
@@ -930,6 +979,7 @@ $c-tape-yellow: #f5e8b4;
     border-radius: 14px;
     font-size: 17px;
     font-weight: 700;
+    line-height: 1.2;
     white-space: nowrap;
     cursor: pointer;
     box-shadow: 0 6px 18px rgba(22, 18, 16, 0.12);
@@ -946,7 +996,8 @@ $c-tape-yellow: #f5e8b4;
     }
 
     .btn-arrow {
-      font-size: 18px;
+      width: 18px;
+      height: 18px;
       transition: transform 0.22s ease;
     }
 
@@ -975,10 +1026,14 @@ $c-tape-yellow: #f5e8b4;
 
   // 安装说明手写链接（放大字号，增加舒展感）
   .install-guide-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     background: none;
     border: none;
     color: #5c4535;
     font-size: 18.5px;
+    line-height: 1.25;
     text-align: left;
     padding: 4px 0;
     margin-top: 6px;
@@ -988,6 +1043,11 @@ $c-tape-yellow: #f5e8b4;
     text-underline-offset: 5px;
     transition: all 0.2s ease;
     width: fit-content;
+
+    .btn-arrow {
+      width: 17px;
+      height: 17px;
+    }
 
     &:hover {
       color: $c-ink-red;
@@ -1309,8 +1369,8 @@ $c-tape-yellow: #f5e8b4;
 
   .guide-tabs {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
     padding: 4px;
     margin-bottom: 16px;
     border: 1px solid var(--ft-border-subtle);
@@ -1320,12 +1380,12 @@ $c-tape-yellow: #f5e8b4;
 
   .guide-tab-btn {
     min-height: 40px;
-    padding: 6px 12px;
+    padding: 6px 8px;
     border: 0;
     border-radius: 999px;
     background: transparent;
     color: var(--ft-color-text-muted);
-    font-size: 13.5px;
+    font-size: 12.5px;
     font-weight: 700;
     cursor: pointer;
     transition:

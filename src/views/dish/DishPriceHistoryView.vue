@@ -17,6 +17,7 @@ import PriceHistoryChart from '@/components/dish/PriceHistoryChart.vue';
 import LoadingState from '@/components/base/LoadingState.vue';
 import ErrorState from '@/components/base/ErrorState.vue';
 import EmptyState from '@/components/base/EmptyState.vue';
+import AppIcon from '@/components/base/AppIcon.vue';
 const route = useRoute(),
   auth = useAuthStore();
 const days = ref(0),
@@ -138,8 +139,10 @@ async function submit() {
 </script>
 <template>
   <main class="price-history">
-    <RouterLink :to="{ name: 'dishDetail', params: route.params }"
-      >← 返回菜品</RouterLink
+    <RouterLink
+      class="price-history__back"
+      :to="{ name: 'dishDetail', params: route.params }"
+      ><AppIcon name="arrowLeft" /><span>返回菜品</span></RouterLink
     >
     <h1 class="section-title">价格变化</h1>
     <p>系统保存的价格记录 · 北京时间。起点不代表菜品开始售卖日期。</p>
@@ -317,6 +320,13 @@ async function submit() {
   gap: 16px;
   overflow-wrap: anywhere;
 }
+.price-history__back {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  line-height: 1.2;
+}
 .price-history > * {
   min-width: 0;
 }
@@ -327,9 +337,13 @@ async function submit() {
   gap: 12px;
 }
 button,
-input,
-select {
+input {
   min-height: 44px;
+}
+select {
+  height: auto;
+  min-height: 44px;
+  padding: 10px 34px 10px 12px;
 }
 .records {
   list-style: none;

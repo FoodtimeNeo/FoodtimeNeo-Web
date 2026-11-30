@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue';
 import { useImageCarousel } from '@/composables/useImageCarousel.js';
 import MediaImage from '@/components/base/MediaImage.vue';
+import AppIcon from '@/components/base/AppIcon.vue';
 import CommunityPhotoDialog from './CommunityPhotoDialog.vue';
 
 const props = defineProps({
@@ -149,7 +150,7 @@ function closeLightbox() {
         aria-label="上一张图片"
         @click.stop="prevImage"
       >
-        ‹
+        <AppIcon name="chevronLeft" />
       </button>
       <button
         v-if="images.length > 1 && currentIndex < images.length - 1"
@@ -158,7 +159,7 @@ function closeLightbox() {
         aria-label="下一张图片"
         @click.stop="nextImage"
       >
-        ›
+        <AppIcon name="chevronRight" />
       </button>
 
       <!-- 单击放大提示 -->
@@ -294,8 +295,7 @@ function closeLightbox() {
     background: var(--zine-paper-card);
     color: var(--ft-color-text);
     border: 1px solid var(--ft-color-secondary);
-    font-size: 26px;
-    line-height: 36px;
+    line-height: 1;
     cursor: pointer;
     display: none;
     align-items: center;
@@ -306,6 +306,11 @@ function closeLightbox() {
       transform 180ms ease,
       box-shadow 180ms ease;
     z-index: 2;
+
+    svg {
+      width: 22px;
+      height: 22px;
+    }
 
     &:hover {
       background: var(--zine-paper-card-alt);

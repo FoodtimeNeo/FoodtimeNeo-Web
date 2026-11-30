@@ -1,16 +1,19 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useAsyncData } from '@/composables/useAsyncData.js';
 import { fetchCanteens } from '@/api/canteen.api.js';
 import { useCatalogSearch } from '@/composables/useCatalogSearch.js';
 import { useCampusLocation } from '@/composables/useCampusLocation.js';
+import { useAppShell } from '@/composables/useAppShell.js';
 import { hallDistanceMeters } from '@/utils/campusProjection.js';
 import CatalogSearch from '@/components/canteen/CatalogSearch.vue';
 import CanteenEntryCard from '@/components/home/CanteenEntryCard.vue';
 import LoadingState from '@/components/base/LoadingState.vue';
 import EmptyState from '@/components/base/EmptyState.vue';
 import ErrorState from '@/components/base/ErrorState.vue';
+import MobileDiningView from '@/views/mobile/MobileDiningView.vue';
 
+const { isMobileApp } = useAppShell();
 const {
   data: canteens,
   error,
@@ -20,6 +23,7 @@ const {
   initial: [],
   cacheKey: 'canteens_list',
   ttl: 0,
+  immediate: !isMobileApp.value,
 });
 const { query, matches: filteredCanteens } = useCatalogSearch(
   canteens,
@@ -51,10 +55,16 @@ const displayedCanteens = computed(() => {
     return da === db ? 0 : da - db;
   });
 });
+watch(isMobileApp, (mobile) => {
+  if (!mobile && !canteens.value.length && !loading.value) {
+    void load();
+  }
+});
 </script>
 
 <template>
-  <main class="canteen-list">
+  <MobileDiningView v-if="isMobileApp" />
+  <main v-else class="canteen-list">
     <div class="section-rule">
       <span class="section-rule__index">02</span>
       <span class="section-rule__line"></span>

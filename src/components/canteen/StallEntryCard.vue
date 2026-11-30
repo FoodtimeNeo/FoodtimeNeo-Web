@@ -1,5 +1,6 @@
 <script setup>
 import MediaImage from '@/components/base/MediaImage.vue';
+import AppIcon from '@/components/base/AppIcon.vue';
 /**
  * 档口入口卡片：封面 + 名称，点击进入档口页。
  * 使用后端已有的 id、name、coverImageUrl 和 diningHallId。
@@ -46,7 +47,9 @@ defineProps({
               ' 人评价'
         }}
       </p>
-      <span class="stall-entry__link handwrite">看看菜单 →</span>
+      <span class="stall-entry__link handwrite"
+        ><span>看看菜单</span><AppIcon name="arrowRight"
+      /></span>
     </div>
   </RouterLink>
 </template>
@@ -139,11 +142,13 @@ defineProps({
   &__link {
     display: inline-flex;
     align-items: center;
+    gap: 4px;
     margin-top: auto;
     color: var(--ft-color-primary);
     font-family: var(--ft-font-family);
     font-size: var(--ft-font-size-sm);
     font-weight: 700;
+    line-height: 1.2;
   }
 }
 

@@ -11,6 +11,7 @@ import { useAsyncData } from '@/composables/useAsyncData.js';
 import { usePagedData } from '@/composables/usePagedData.js';
 import { useAuthStore } from '@/store/useAuthStore.js';
 import { formatTime } from '@/utils/recordLabels.js';
+import AppIcon from '@/components/base/AppIcon.vue';
 import LoadingState from '@/components/base/LoadingState.vue';
 import ErrorState from '@/components/base/ErrorState.vue';
 import PaginationControls from '@/components/base/PaginationControls.vue';
@@ -97,9 +98,13 @@ async function submit() {
 </script>
 <template>
   <section class="feedback-detail">
-    <RouterLink :to="{ name: admin ? 'adminFeedback' : 'myFeedback' }"
-      >← 返回反馈记录</RouterLink
+    <RouterLink
+      class="feedback-detail__back"
+      :to="{ name: admin ? 'adminFeedback' : 'myFeedback' }"
     >
+      <AppIcon name="arrowLeft" class="feedback-detail__back-icon" />
+      <span>返回反馈记录</span>
+    </RouterLink>
     <h1 class="section-title">反馈详情</h1>
     <LoadingState v-if="detail.loading.value" />
     <ErrorState
@@ -173,6 +178,16 @@ async function submit() {
   padding: var(--ft-space-3);
   margin: auto;
   overflow-wrap: anywhere;
+}
+.feedback-detail__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  line-height: 1.2;
+}
+.feedback-detail__back-icon {
+  width: 15px;
+  height: 15px;
 }
 .feedback-detail__content {
   white-space: pre-wrap;

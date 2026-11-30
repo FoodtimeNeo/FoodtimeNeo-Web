@@ -1,8 +1,18 @@
 <script setup>
-import { ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue';
+import {
+  ref,
+  reactive,
+  computed,
+  onMounted,
+  onUnmounted,
+  onActivated,
+  onDeactivated,
+  watch,
+} from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import { useAuthStore } from '@/store/useAuthStore.js';
+import { useAppShell } from '@/composables/useAppShell.js';
 import {
   createFavoriteGroup,
   fetchFavoriteGroups,
@@ -25,6 +35,14 @@ import EmptyState from '@/components/base/EmptyState.vue';
 const route = useRoute();
 const router = useRouter();
 const auth = useAuthStore();
+const { isMobileApp } = useAppShell();
+const isViewActive = ref(true);
+onActivated(() => {
+  isViewActive.value = true;
+});
+onDeactivated(() => {
+  isViewActive.value = false;
+});
 const draftSummary = ref(null);
 const postGroups = ref([]);
 const favoriteFolder = ref(
@@ -393,6 +411,10 @@ const columns = computed(() => pages.map((page) => distribute(page.posts)));
 
 function handleCardClick(post) {
   if (dragging.value || settleTimer) return;
+  if (isMobileApp.value) {
+    void router.push({ name: 'communityDetail', params: { postId: post.id } });
+    return;
+  }
   activePostId.value = post.id;
   isDetailModalOpen.value = true;
 }
@@ -616,7 +638,7 @@ onUnmounted(() => {
 <template>
   <div
     class="community-feed-view"
-    :class="{ 'is-sliding': dragging }"
+    :class="{ 'is-sliding': dragging, 'is-mobile-app': isMobileApp }"
     :style="{ '--slide-duration': `${SETTLE_MS}ms` }"
   >
     <div v-if="draftSummary" class="community-draft" role="status">
@@ -668,7 +690,11 @@ onUnmounted(() => {
             <path d="m15.2 15.2 5.3 5.3" />
           </svg>
         </button>
-        <RouterLink :to="{ name: 'home' }" aria-label="回到食堂首页">
+        <RouterLink
+          v-if="!isMobileApp"
+          :to="{ name: 'home' }"
+          aria-label="回到食堂首页"
+        >
           <svg
             viewBox="0 0 24 24"
             fill="none"
@@ -726,7 +752,7 @@ onUnmounted(() => {
             }"
             :aria-label="tab.label"
           >
-            <div class="community-feed-view__banner">
+            <div v-if="!isMobileApp" class="community-feed-view__banner">
               <h1 class="community-feed-view__title">
                 校园食记 · {{ tab.heading }}
               </h1>
@@ -763,12 +789,17 @@ onUnmounted(() => {
                 class="favorite-folders__item"
                 @click="openFavoriteFolder(folder.id)"
               >
-                <AppIcon name="folder" /><span
+                <AppIcon name="folder" class="favorite-folders__folder-icon" />
+                <span
                   ><strong>{{ folder.name }}</strong
                   ><small v-if="folder.itemCount !== undefined"
                     >{{ folder.itemCount }} 篇</small
                   ></span
-                ><span aria-hidden="true">›</span>
+                >
+                <AppIcon
+                  name="chevronRight"
+                  class="favorite-folders__chevron"
+                />
               </button>
             </section>
             <div v-else class="community-pager__feed">
@@ -777,7 +808,11 @@ onUnmounted(() => {
                 class="favorite-folders__heading"
               >
                 <button type="button" @click="openFavoriteFolder(null)">
-                  ‹ 收藏夹
+                  <AppIcon
+                    name="chevronLeft"
+                    class="favorite-folders__back-icon"
+                  />
+                  <span>收藏夹</span>
                 </button>
                 <h2>{{ favoriteFolderTitle }}</h2>
               </header>
@@ -849,13 +884,14 @@ onUnmounted(() => {
 
     <Teleport to="body">
       <button
+        v-if="isViewActive"
         type="button"
         class="community-fab-btn"
         aria-label="发布新帖子"
         title="发布新美食帖"
         @click="openCreateModal()"
       >
-        <span class="community-fab-btn__icon">+</span>
+        <AppIcon name="plus" class="community-fab-btn__icon" />
       </button>
     </Teleport>
 
@@ -891,11 +927,15 @@ onUnmounted(() => {
   }
   &__create {
     justify-self: start;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     min-height: 44px;
     padding: 8px 14px;
     background: transparent;
     border: 1px solid var(--ft-color-border);
     border-radius: 12px;
+    line-height: 1.2;
   }
   &__item {
     display: flex;
@@ -909,10 +949,16 @@ onUnmounted(() => {
     border-radius: 14px;
     text-align: left;
   }
-  &__item > svg {
+  &__folder-icon {
     width: 30px;
     height: 30px;
     color: var(--ft-color-primary);
+    flex: none;
+  }
+  &__chevron {
+    width: 18px;
+    height: 18px;
+    color: var(--ft-color-text-muted);
     flex: none;
   }
   &__item > span:first-of-type {
@@ -937,13 +983,21 @@ onUnmounted(() => {
     margin-bottom: 16px;
   }
   &__heading button {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
     min-height: 44px;
-    padding: 4px;
+    padding: 4px 6px;
     border: 0;
     background: none;
     font: inherit;
+    line-height: 1.2;
     color: var(--ft-color-text);
     cursor: pointer;
+  }
+  &__back-icon {
+    width: 18px;
+    height: 18px;
   }
   &__heading h2 {
     margin: 0;
@@ -1289,9 +1343,9 @@ onUnmounted(() => {
   }
 
   &__icon {
-    font:
-      300 32px / 1 system-ui,
-      sans-serif;
+    width: 24px;
+    height: 24px;
+    display: block;
   }
 }
 
@@ -1310,6 +1364,27 @@ onUnmounted(() => {
     bottom: calc(
       var(--app-mobile-tabbar-height) + var(--app-mobile-safe-bottom) + 12px
     );
+  }
+}
+
+.community-feed-view.is-mobile-app {
+  padding: 0 10px 24px;
+
+  .community-feed-view__header {
+    position: sticky;
+    top: calc(var(--app-mobile-topbar-height) + var(--app-mobile-safe-top));
+    z-index: 12;
+    margin: 0 -10px 8px;
+    padding: 0 6px;
+    background: rgb(var(--ft-overlay-paper-rgb) / 96%);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--ft-border-subtle);
+  }
+
+  .community-waterfall {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
   }
 }
 

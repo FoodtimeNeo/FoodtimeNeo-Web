@@ -20,6 +20,7 @@ import { startConversation } from '@/api/directMessage.api.js';
 import CommunityImageViewer from './CommunityImageViewer.vue';
 import CommunityPhotoContext from './CommunityPhotoContext.vue';
 import CommunityCommentSection from './CommunityCommentSection.vue';
+import AppIcon from '@/components/base/AppIcon.vue';
 import ReportButton from '@/components/base/ReportButton.vue';
 import DishLink from '@/components/canteen/DishLink.vue';
 import CommunityPinManager from './CommunityPinManager.vue';
@@ -46,7 +47,7 @@ const props = defineProps({
   },
 });
 
-const emit = defineEmits(['deleted', 'close']);
+const emit = defineEmits(['deleted', 'close', 'loaded']);
 
 const auth = useAuthStore();
 const browsingHistory = useBrowsingHistoryStore();
@@ -85,6 +86,7 @@ async function load() {
     const result = await fetchCommunityPostDetail(props.postId);
     if (current === version) {
       post.value = result;
+      emit('loaded', result);
       if (result.status === 'approved')
         void browsingHistory.record('post', result.id);
       const authorId = result.author?.id;
@@ -310,7 +312,7 @@ function formatPostTime(isoString) {
           aria-label="返回"
           @click="emit('close')"
         >
-          ←
+          <AppIcon name="chevronLeft" class="mobile-header-btn__icon" />
         </button>
         <div class="mobile-header-author">
           <img
@@ -377,7 +379,7 @@ function formatPostTime(isoString) {
             aria-label="分享"
             @click="handleShare"
           >
-            ↗
+            <AppIcon name="arrowUpRight" class="mobile-share-btn__icon" />
           </button>
         </div>
       </header>
@@ -574,7 +576,10 @@ function formatPostTime(isoString) {
               @click="interact('like')"
             >
               <span class="icon-emoji">{{ post.likedByMe ? '♥' : '♡' }}</span>
-              {{ post.likedByMe ? '已赞' : '点赞' }} {{ post.likeCount || 0 }}
+              <span class="icon-word">{{
+                post.likedByMe ? '已赞 ' : '点赞 '
+              }}</span>
+              <span class="icon-count">{{ post.likeCount || 0 }}</span>
             </button>
 
             <!-- 收藏（兼容 .post-favorite class） -->
@@ -590,8 +595,10 @@ function formatPostTime(isoString) {
               <span class="icon-emoji">{{
                 post.favoritedByMe ? '★' : '☆'
               }}</span>
-              {{ post.favoritedByMe ? '已收藏' : '收藏' }}
-              {{ post.favoriteCount || 0 }}
+              <span class="icon-word">{{
+                post.favoritedByMe ? '已收藏 ' : '收藏 '
+              }}</span>
+              <span class="icon-count">{{ post.favoriteCount || 0 }}</span>
             </button>
 
             <!-- 评论图标 -->
@@ -612,7 +619,7 @@ function formatPostTime(isoString) {
               aria-label="分享"
               @click="handleShare"
             >
-              <span class="icon-emoji">↗</span>
+              <AppIcon name="arrowUpRight" class="icon-svg" />
             </button>
           </div>
         </footer>
@@ -1027,6 +1034,11 @@ function formatPostTime(isoString) {
     transition: transform 140ms ease;
   }
 
+  .icon-svg {
+    width: 17px;
+    height: 17px;
+  }
+
   .icon-count {
     font-size: 12px;
     font-weight: 600;
@@ -1062,16 +1074,25 @@ function formatPostTime(isoString) {
     align-items: center;
     justify-content: space-between;
     background: var(--zine-paper-card);
-    border-bottom: 1px solid rgb(0 0 0 / 6%);
+    border-bottom: 1px solid var(--ft-border-subtle);
     z-index: 10;
 
     .mobile-header-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 36px;
+      height: 36px;
       border: 0;
       background: none;
-      font-size: 22px;
       cursor: pointer;
       color: var(--ft-color-text);
-      padding: 4px 8px;
+      padding: 0;
+
+      &__icon {
+        width: 22px;
+        height: 22px;
+      }
     }
 
     .mobile-header-author {
@@ -1112,23 +1133,33 @@ function formatPostTime(isoString) {
     }
 
     .mobile-message-btn {
-      padding: 4px 14px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 28px;
+      padding: 0 12px;
       border-radius: 999px;
-      border: 1px solid #ddd;
+      border: 1px solid var(--ft-border-control);
       background: var(--zine-paper-card);
       color: var(--ft-color-text-muted);
       font-size: 12px;
       font-weight: 600;
+      line-height: 1.2;
     }
 
     .mobile-follow-btn {
-      padding: 4px 14px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 28px;
+      padding: 0 12px;
       border-radius: 999px;
       border: 1px solid var(--ft-color-primary, #e60026);
       background: var(--zine-paper-card);
       color: var(--ft-color-primary, #e60026);
       font-size: 12px;
       font-weight: 600;
+      line-height: 1.2;
 
       &.is-following {
         border-color: var(--ft-color-border);
@@ -1137,11 +1168,21 @@ function formatPostTime(isoString) {
     }
 
     .mobile-share-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
       border: 0;
       background: none;
-      font-size: 18px;
       color: var(--ft-color-text);
+      padding: 0;
       cursor: pointer;
+
+      &__icon {
+        width: 19px;
+        height: 19px;
+      }
     }
   }
 
@@ -1170,11 +1211,29 @@ function formatPostTime(isoString) {
 
   .redbook-bottom-bar {
     position: fixed;
+    z-index: 45;
     bottom: 0;
     left: 0;
     right: 0;
-    padding: 8px 14px max(10px, env(safe-area-inset-bottom));
-    box-shadow: 0 -4px 16px rgb(0 0 0 / 8%);
+    padding: 8px 12px max(10px, env(safe-area-inset-bottom));
+    background: rgb(var(--ft-overlay-paper-rgb) / 96%);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-top: 1px solid var(--ft-border-subtle);
+    box-shadow: 0 -2px 14px rgb(58 36 24 / 7%);
+    gap: 8px;
+
+    .redbook-action-icons {
+      gap: 4px;
+    }
+
+    .action-icon-btn {
+      padding: 6px 5px;
+    }
+
+    .icon-word {
+      display: none;
+    }
   }
 }
 </style>

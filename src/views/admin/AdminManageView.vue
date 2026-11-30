@@ -215,7 +215,6 @@ async function remove() {
   color: var(--ft-color-text-muted);
   font-size: var(--ft-font-size-sm);
 }
-select,
 button,
 input,
 textarea {
@@ -224,6 +223,14 @@ textarea {
   border: 1px solid var(--ft-color-secondary);
   border-radius: 0;
   background: var(--zine-paper-card);
+}
+select {
+  height: auto;
+  min-height: 44px;
+  padding: 10px 34px 10px 12px;
+  border: 1px solid var(--ft-color-secondary);
+  border-radius: 0;
+  background-color: var(--zine-paper-card);
 }
 button {
   margin: 6px 8px 0 0;
