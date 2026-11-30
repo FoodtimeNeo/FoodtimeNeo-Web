@@ -270,12 +270,17 @@ async function decide(report) {
   gap: 4px;
 }
 .report-decision textarea,
-.report-decision input,
-.report-decision select {
+.report-decision input {
   box-sizing: border-box;
   width: 100%;
   max-width: 560px;
   padding: 6px 8px;
+}
+.report-decision select {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 560px;
+  padding: 9px 34px 9px 10px;
 }
 .report-decision button {
   justify-self: start;

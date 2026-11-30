@@ -12,9 +12,12 @@ import EmptyState from '@/components/base/EmptyState.vue';
 import ErrorState from '@/components/base/ErrorState.vue';
 import { fetchDailyRecommendations } from '@/api/recommendation.api.js';
 import { useAuthStore } from '@/store/useAuthStore.js';
+import { useAppShell } from '@/composables/useAppShell.js';
 import AppIcon from '@/components/base/AppIcon.vue';
+import MobileDiningView from '@/views/mobile/MobileDiningView.vue';
 
 const auth = useAuthStore();
+const { isMobileApp } = useAppShell();
 const {
   data: recommendations,
   loading: recommendationsLoading,
@@ -23,7 +26,12 @@ const {
   cancel: cancelRecommendations,
 } = useAsyncData(fetchDailyRecommendations, { initial: [], immediate: false });
 watch(
-  () => (auth.user ? `${auth.user.id}:${auth.user.role}` : ''),
+  () =>
+    isMobileApp.value
+      ? ''
+      : auth.user
+        ? `${auth.user.id}:${auth.user.role}`
+        : '',
   (actor) => {
     cancelRecommendations();
     recommendations.value = [];
@@ -42,6 +50,7 @@ const {
   initial: [],
   cacheKey: 'canteens_list',
   ttl: 0,
+  immediate: !isMobileApp.value,
 });
 
 // 02 社区动态部分
@@ -147,8 +156,22 @@ function handlePostClick(post) {
   isDetailModalOpen.value = true;
 }
 
+watch(
+  isMobileApp,
+  (mobile) => {
+    if (!mobile) {
+      if (canteens.value.length === 0 && !loading.value) {
+        void load();
+      }
+      if (communityPosts.value.length === 0) {
+        void loadCommunityPosts();
+      }
+    }
+  },
+  { immediate: true },
+);
+
 onMounted(() => {
-  loadCommunityPosts();
   if (typeof window !== 'undefined') {
     window.addEventListener('resize', handleResize);
   }
@@ -162,7 +185,8 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="home-page">
+  <MobileDiningView v-if="isMobileApp" />
+  <div v-else class="home-page">
     <RouterLink class="home-search" :to="{ name: 'dishSearch' }"
       ><AppIcon class="home-search__icon" name="search" /><span
         >搜索菜品，如牛肉面</span
@@ -213,7 +237,8 @@ onUnmounted(() => {
             class="button-ink hero-secondary-link"
             :to="{ name: 'community' }"
           >
-            看看大家在吃啥 →
+            <span>看看大家在吃啥</span>
+            <AppIcon name="arrowRight" class="btn-arrow" />
           </RouterLink>
         </div>
       </div>
@@ -388,7 +413,8 @@ onUnmounted(() => {
             class="home-page__community-more button-ink"
             :to="{ name: 'community' }"
           >
-            进入社区广场 →
+            <span>进入社区广场</span>
+            <AppIcon name="arrowRight" class="btn-arrow" />
           </RouterLink>
         </div>
       </div>
@@ -425,7 +451,7 @@ onUnmounted(() => {
           class="home-page__community-bottom-btn"
         >
           <span>进入社区广场发现更多（共 {{ communityTotal }} 篇食记）</span>
-          <span class="btn-arrow">→</span>
+          <AppIcon name="arrowRight" class="btn-arrow" />
         </RouterLink>
       </div>
 
@@ -1018,7 +1044,8 @@ onUnmounted(() => {
     }
 
     .btn-arrow {
-      font-size: 16px;
+      width: 16px;
+      height: 16px;
       transition: transform var(--ft-transition-fast, 180ms ease);
     }
 

@@ -10,6 +10,7 @@ import {
 } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useAuthStore } from '@/store/useAuthStore.js';
+import { useAppShell, useMobileTitle } from '@/composables/useAppShell.js';
 import * as api from '@/api/venue-review.api.js';
 import { venueDraft } from '@/utils/venueDrafts.js';
 import { formatTime } from '@/utils/recordLabels.js';
@@ -18,9 +19,12 @@ import CommentLikeButton from '@/components/dish/CommentLikeButton.vue';
 import VenueReplySection from '@/components/venue/VenueReplySection.vue';
 import LoadingState from '@/components/base/LoadingState.vue';
 import ErrorState from '@/components/base/ErrorState.vue';
+import AppIcon from '@/components/base/AppIcon.vue';
 const route = useRoute(),
   router = useRouter(),
   auth = useAuthStore();
+const { isMobileApp } = useAppShell();
+const { setMobileTitle, clearMobileTitle } = useMobileTitle();
 const type = String(route.params.type),
   targetId = String(route.params.targetId),
   owner = auth.user?.id;
@@ -256,7 +260,18 @@ onBeforeUnmount(() => {
   controller.abort();
   clearTimeout(timer);
   document.removeEventListener('visibilitychange', visibility);
+  clearMobileTitle(route.path);
 });
+watch(
+  () => [writingPage.value, target.value?.name],
+  ([writingMode, name]) => {
+    setMobileTitle(
+      route.path,
+      writingMode ? '写点评' : name ? `${name} · 点评` : '点评',
+    );
+  },
+  { immediate: true },
+);
 watch(
   () => auth.user?.id,
   (id) => {
@@ -272,21 +287,24 @@ watch(
 );
 </script>
 <template>
-  <main class="venue-page">
+  <component
+    :is="isMobileApp ? 'div' : 'main'"
+    class="venue-page"
+    :class="{ 'is-mobile-app': isMobileApp }"
+  >
     <RouterLink
-      v-if="target"
+      v-if="target && !isMobileApp"
       class="venue-page__back"
       :to="
         writingPage
           ? { name: 'venueReviews', params: { type, targetId } }
           : detailLink()
       "
-      >←
-      {{
+      ><AppIcon name="arrowLeft" /><span>{{
         writingPage ? '返回点评' : '返回' + (type === 'hall' ? '餐厅' : '档口')
-      }}</RouterLink
+      }}</span></RouterLink
     >
-    <h1 class="section-title">
+    <h1 v-if="!isMobileApp" class="section-title">
       {{ writingPage ? '写点评' : `${target?.name || '用餐体验'} · 点评` }}
     </h1>
     <p v-if="target">
@@ -296,11 +314,15 @@ watch(
     <ErrorState v-if="error && !target" :description="error" @retry="load()" />
     <template v-if="target">
       <div class="venue-page__summary">
-        <span v-if="target.averageScore !== null" class="zine-rating-stamp">{{
-          Number(target.averageScore).toFixed(1)
-        }}</span
+        <span
+          v-if="
+            target.averageScore != null &&
+            Number.isFinite(Number(target.averageScore))
+          "
+          class="zine-rating-stamp"
+          >{{ Number(target.averageScore).toFixed(1) }}</span
         ><span v-else>暂无评分</span
-        ><span>{{ target.reviewCount }} 条评价 · 满分 5 分</span>
+        ><span>{{ target.reviewCount ?? 0 }} 条评价 · 满分 5 分</span>
       </div>
       <p v-if="!canWrite" class="venue-page__notice">
         访客可以浏览，绑定学校邮箱后可参与评价。
@@ -504,6 +526,6 @@ watch(
         </div>
       </template>
     </template>
-  </main>
+  </component>
 </template>
 <style src="@/assets/styles/venue-reviews.css"></style>

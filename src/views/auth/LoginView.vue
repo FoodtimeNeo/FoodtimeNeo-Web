@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { useAuthStore } from '@/store/useAuthStore.js';
 import { fetchCaptcha } from '@/api/auth.api.js';
 import AuthField from '@/components/auth/AuthField.vue';
+import AppIcon from '@/components/base/AppIcon.vue';
 import InkButton from '@/components/base/InkButton.vue';
 import TestingApkDownload from '@/components/common/TestingApkDownload.vue';
 import {
@@ -89,7 +90,8 @@ async function handleSubmit() {
   <section class="auth-view">
     <div class="auth-view__top-nav">
       <RouterLink :to="{ name: 'landing' }" class="auth-view__portal-link">
-        <span aria-hidden="true">←</span> 进入官网
+        <AppIcon name="arrowLeft" class="auth-view__portal-icon" />
+        <span>进入官网</span>
       </RouterLink>
     </div>
     <span class="sticker sticker--r-2">食堂手账 · SIGN IN</span>
@@ -281,9 +283,10 @@ a {
   gap: 5px;
   font-size: var(--ft-font-size-sm);
   font-weight: 700;
+  line-height: 1.2;
   color: var(--ft-color-text-muted);
   text-decoration: none;
-  padding: 5px 12px;
+  padding: 6px 12px;
   border: 1px solid var(--ft-border-subtle);
   border-radius: var(--ft-radius-pill);
   background: var(--zine-paper-card-alt);
@@ -295,6 +298,11 @@ a {
     background: var(--zine-stamp-red-soft);
     transform: translateX(-2px);
   }
+}
+
+.auth-view__portal-icon {
+  width: 14px;
+  height: 14px;
 }
 
 .auth-view__download-divider {

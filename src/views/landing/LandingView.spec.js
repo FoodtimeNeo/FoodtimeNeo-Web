@@ -121,6 +121,10 @@ describe('LandingView (Zine Collage Style matching reference)', () => {
 
     await wrapper.get('[data-testid="guide-tab-android"]').trigger('click');
     expect(wrapper.text()).toContain('安卓安装简明说明');
+
+    await wrapper.get('[data-testid="guide-tab-pwa"]').trigger('click');
+    expect(wrapper.text()).toContain('安卓免安装 · 添加到主屏幕');
+    expect(wrapper.text()).toContain('界面模式');
   });
 
   it('在苹果设备访问时高亮“苹果保存到桌面”按钮，支持原生安装提示时直接唤起安装', async () => {

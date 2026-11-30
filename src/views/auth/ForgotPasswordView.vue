@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, onUnmounted, reactive, ref, watch } from 'vue';
 import AuthField from '@/components/auth/AuthField.vue';
+import AppIcon from '@/components/base/AppIcon.vue';
 import InkButton from '@/components/base/InkButton.vue';
 import {
   sendPasswordResetCode,
@@ -170,7 +171,10 @@ async function submit() {
 
 <template>
   <section class="recovery-view">
-    <RouterLink :to="{ name: 'login' }">← 返回登录</RouterLink>
+    <RouterLink :to="{ name: 'login' }" class="recovery-view__back">
+      <AppIcon name="arrowLeft" class="recovery-view__back-icon" />
+      <span>返回登录</span>
+    </RouterLink>
     <span class="sticker">找回你的食堂手账</span>
     <h1>
       {{ stage === 1 ? '找回密码' : stage === 2 ? '设置新密码' : '密码已重置' }}
@@ -264,6 +268,16 @@ async function submit() {
   border-radius: var(--ft-radius-lg);
   background: var(--zine-paper-card);
   box-shadow: var(--ft-shadow-card-hover);
+}
+.recovery-view__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  line-height: 1.2;
+}
+.recovery-view__back-icon {
+  width: 15px;
+  height: 15px;
 }
 .sticker {
   display: table;

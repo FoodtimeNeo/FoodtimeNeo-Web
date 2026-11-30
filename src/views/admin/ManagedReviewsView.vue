@@ -8,6 +8,7 @@ import {
 } from '@/api/admin-manage.api.js';
 import { usePagedData } from '@/composables/usePagedData.js';
 import ManagedReviewContent from '@/components/admin/ManagedReviewContent.vue';
+import AppIcon from '@/components/base/AppIcon.vue';
 import LoadingState from '@/components/base/LoadingState.vue';
 import ErrorState from '@/components/base/ErrorState.vue';
 import EmptyState from '@/components/base/EmptyState.vue';
@@ -133,7 +134,10 @@ onBeforeUnmount(() => {
         <h2 class="section-title">评论管理</h2>
         <p>已公开的菜品点评</p>
       </div>
-      <RouterLink :to="{ name: 'adminAudit' }">查看投稿审核记录 →</RouterLink>
+      <RouterLink :to="{ name: 'adminAudit' }" class="reviews__audit-link">
+        <span>查看投稿审核记录</span>
+        <AppIcon name="arrowRight" class="reviews__audit-icon" />
+      </RouterLink>
     </header>
     <form class="search" @submit.prevent="search()">
       <label
@@ -342,6 +346,16 @@ textarea {
   font-size: var(--ft-font-size-sm);
   margin: 8px 0;
   scroll-margin-top: 120px;
+}
+.reviews__audit-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  line-height: 1.25;
+}
+.reviews__audit-icon {
+  width: 15px;
+  height: 15px;
 }
 .review-card {
   margin: 10px 0;

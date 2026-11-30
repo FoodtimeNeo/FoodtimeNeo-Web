@@ -76,11 +76,12 @@ function changeKind(event) {
   margin: auto;
 }
 select {
+  height: auto;
   min-height: 44px;
   margin-left: 12px;
-  padding: 8px 16px;
+  padding: 10px 34px 10px 14px;
   border: 1px solid var(--ft-color-text);
-  background: var(--zine-paper-card);
+  background-color: var(--zine-paper-card);
 }
 label {
   display: inline-grid;

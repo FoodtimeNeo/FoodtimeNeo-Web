@@ -511,6 +511,13 @@ onUnmounted(() => {
   observer?.disconnect();
   location.clear();
 });
+function leaveSearch() {
+  if (typeof window !== 'undefined' && window.history.state?.back) {
+    router.back();
+    return;
+  }
+  void router.push({ name: 'canteenList' });
+}
 </script>
 
 <template>
@@ -521,8 +528,8 @@ onUnmounted(() => {
         class="unified-search__bar"
         @submit.prevent="submit()"
       >
-        <button type="button" aria-label="返回" @click="router.back()">
-          ‹
+        <button type="button" aria-label="返回" @click="leaveSearch">
+          <AppIcon name="chevronLeft" />
         </button>
         <div class="unified-search__field">
           <AppIcon name="search" /><input
@@ -664,7 +671,8 @@ onUnmounted(() => {
       <div v-if="tab === 'dishes'" class="unified-search__smart-banner">
         <span>按单份预算 + 菜类/肉类/做法/忌口自由选餐</span>
         <RouterLink :to="{ name: 'smartRecommend' }">
-          精准选餐 / 帮我抽一道 →
+          <span>精准选餐 / 帮我抽一道</span>
+          <AppIcon name="arrowRight" />
         </RouterLink>
       </div>
       <SearchDiscovery :owner-id="auth.user?.id || ''" />
@@ -965,7 +973,7 @@ onUnmounted(() => {
     position: sticky;
     top: 0;
     z-index: 8;
-    background: var(--ft-color-bg);
+    background: var(--zine-paper-card);
     padding: calc(6px + var(--app-mobile-safe-top)) 0 0;
   }
   &__bar {
@@ -984,8 +992,8 @@ onUnmounted(() => {
       background: none;
       flex: none;
       color: inherit;
-      font-size: 30px;
     }
+    > button svg,
     > a svg {
       width: 24px;
       height: 24px;
@@ -1112,8 +1120,12 @@ onUnmounted(() => {
     font-size: 13px;
     color: var(--ft-color-text-muted);
     a {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
       color: var(--ft-color-primary);
       font-weight: 700;
+      line-height: 1.2;
       text-decoration: none;
       &:hover {
         text-decoration: underline;

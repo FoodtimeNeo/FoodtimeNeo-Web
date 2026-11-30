@@ -7,6 +7,7 @@ import {
   querySmartDishRecommendations,
 } from '@/api/smartRecommend.api.js';
 import { useSearchLocation } from '@/composables/useSearchLocation.js';
+import { useAppShell } from '@/composables/useAppShell.js';
 import { useAuthStore } from '@/store/useAuthStore.js';
 import {
   DEFAULT_DISH_TAGS,
@@ -20,6 +21,7 @@ import { getDishCoverImage } from '@/utils/homeVisuals.js';
 import MediaImage from '@/components/base/MediaImage.vue';
 import LoadingState from '@/components/base/LoadingState.vue';
 import ErrorState from '@/components/base/ErrorState.vue';
+import AppIcon from '@/components/base/AppIcon.vue';
 import EmptyState from '@/components/base/EmptyState.vue';
 
 const STORAGE_KEY = 'foodtime_smart_recommender_v1';
@@ -46,6 +48,7 @@ const SORT_OPTIONS = [
 const router = useRouter();
 const auth = useAuthStore();
 const location = useSearchLocation();
+const { isMobileApp } = useAppShell();
 
 const halls = ref([]);
 const hallsError = ref('');
@@ -390,18 +393,28 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <section class="smart-rec">
-    <header class="smart-rec__hero">
+  <section class="smart-rec" :class="{ 'is-mobile-app': isMobileApp }">
+    <div v-if="isMobileApp" class="smart-rec__mobile-bar">
+      <p>单份预算 + 四维标签 + 忌口排除</p>
+      <button
+        type="button"
+        class="smart-rec__search-link"
+        @click="jumpToUnifiedSearch"
+      >
+        <span>去搜菜</span><AppIcon name="arrowRight" />
+      </button>
+    </div>
+    <header v-else class="smart-rec__hero">
       <div class="smart-rec__hero-top">
         <RouterLink class="smart-rec__back" :to="{ name: 'home' }"
-          >← 返回首页</RouterLink
+          ><AppIcon name="arrowLeft" /><span>返回首页</span></RouterLink
         >
         <button
           type="button"
           class="smart-rec__search-link"
           @click="jumpToUnifiedSearch"
         >
-          带着条件去搜菜 →
+          <span>带着条件去搜菜</span><AppIcon name="arrowRight" />
         </button>
       </div>
       <span class="sticker sticker--r-2">高自由度精准选餐</span>
@@ -709,7 +722,7 @@ onUnmounted(() => {
                 class="button-ink is-primary"
                 :to="dishRoute(result.picked)"
               >
-                查看菜品详情 →
+                <span>查看菜品详情</span><AppIcon name="arrowRight" />
               </RouterLink>
               <button
                 type="button"
@@ -821,8 +834,12 @@ onUnmounted(() => {
 
   &__back,
   &__search-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
     font-size: 13px;
     font-weight: 700;
+    line-height: 1.2;
     color: var(--ft-color-primary);
     text-decoration: none;
     background: none;
@@ -897,6 +914,9 @@ onUnmounted(() => {
   }
 
   &__chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     min-height: 36px;
     padding: 6px 13px;
     border-radius: var(--ft-radius-pill);
@@ -906,6 +926,7 @@ onUnmounted(() => {
     font: inherit;
     font-size: 13px;
     font-weight: 600;
+    line-height: 1.2;
     cursor: pointer;
     transition: all var(--ft-transition-fast);
 
@@ -969,15 +990,21 @@ onUnmounted(() => {
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    font-size: 13px;
+    font-size: 12.5px;
+    line-height: 1.45;
     font-weight: 600;
     color: var(--ft-color-secondary);
     cursor: pointer;
 
     input {
+      flex: none;
       width: 18px;
       height: 18px;
       accent-color: var(--ft-color-primary);
+    }
+
+    span {
+      text-wrap: pretty;
     }
   }
 
@@ -1350,6 +1377,27 @@ onUnmounted(() => {
     &__reset-btn {
       margin-left: 0;
     }
+  }
+}
+
+.smart-rec.is-mobile-app {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 10px 14px 28px;
+}
+
+.smart-rec__mobile-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+
+  p {
+    margin: 0;
+    font-size: 12.5px;
+    color: var(--ft-color-text-muted);
   }
 }
 </style>

@@ -142,7 +142,7 @@ export const DEFAULT_DISH_TAGS = Object.freeze([
   },
   {
     code: 'savory',
-    label: '下饭重口',
+    label: '下饭',
     dimension: 'style',
     dimensionLabel: '饮食偏向',
     sortOrder: 330,

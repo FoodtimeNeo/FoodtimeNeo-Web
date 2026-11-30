@@ -21,7 +21,9 @@ import {
 import { installPageEditGuard } from '@/utils/updateSafety.js';
 import { setApiFailureHandler } from '@/api/http.js';
 import { installAppearance } from '@/composables/useAppearance.js';
+import { installAppShell } from '@/composables/useAppShell.js';
 installAppearance();
+installAppShell();
 const app = createApp(App);
 installPageEditGuard();
 setMediaGate(ensureMediaWorkerMigration);

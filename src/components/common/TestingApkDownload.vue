@@ -1,4 +1,5 @@
 <script setup>
+import AppIcon from '@/components/base/AppIcon.vue';
 import {
   HAS_NEWER_TEST_APK,
   TEST_APK_DOWNLOAD_URL,
@@ -26,7 +27,8 @@ import {
         下载测试版 · {{ TEST_APK_SIZE }}
       </a>
       <a :href="TEST_RELEASE_URL" target="_blank" rel="noopener noreferrer">
-        更新说明 ↗
+        <span>更新说明</span>
+        <AppIcon name="arrowUpRight" class="testing-download__external-icon" />
       </a>
     </div>
   </aside>
@@ -61,14 +63,20 @@ import {
   a {
     display: inline-flex;
     align-items: center;
+    gap: 4px;
     min-height: 44px;
     color: var(--ft-color-primary, #b82e22);
     font-size: 15px;
+    line-height: 1.25;
     text-underline-offset: 4px;
     &:focus-visible {
       outline: 2px solid currentColor;
       outline-offset: 3px;
     }
   }
+}
+.testing-download__external-icon {
+  width: 15px;
+  height: 15px;
 }
 </style>

@@ -56,9 +56,10 @@ label {
 }
 select {
   width: 100%;
+  height: auto;
   min-height: 44px;
-  padding: 10px;
+  padding: 10px 34px 10px 12px;
   border: 1px solid var(--ft-color-text);
-  background: var(--zine-paper-card);
+  background-color: var(--zine-paper-card);
 }
 </style>

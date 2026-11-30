@@ -1,9 +1,10 @@
 <script setup>
-import { computed, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { useBrowsingHistoryStore } from '@/store/useBrowsingHistoryStore.js';
 import { useAsyncData } from '@/composables/useAsyncData.js';
 import { usePagedData } from '@/composables/usePagedData.js';
+import { useAppShell, useMobileTitle } from '@/composables/useAppShell.js';
 import {
   fetchDish,
   fetchDishReviews,
@@ -16,6 +17,7 @@ import { recordedPrice } from '@/utils/priceHistory.js';
 import { dishTagBadges } from '@/utils/dishTags.js';
 import { getDishCoverImage } from '@/utils/homeVisuals.js';
 import MediaImage from '@/components/base/MediaImage.vue';
+import AppIcon from '@/components/base/AppIcon.vue';
 import PaginationControls from '@/components/base/PaginationControls.vue';
 import DishReviewList from '@/components/dish/DishReviewList.vue';
 import DishFavoriteButton from '@/components/canteen/DishFavoriteButton.vue';
@@ -26,6 +28,8 @@ import ErrorState from '@/components/base/ErrorState.vue';
 
 const route = useRoute();
 const browsingHistory = useBrowsingHistoryStore();
+const { isMobileApp } = useAppShell();
+const { setMobileTitle, clearMobileTitle } = useMobileTitle();
 const dishId = computed(() => String(route.params.dishId));
 
 const {
@@ -128,12 +132,23 @@ const defaultIllustration = computed(() => {
   if (!dish.value) return '';
   return getDishCoverImage(dish.value);
 });
+
+watch(
+  () => dish.value?.name,
+  (name) => {
+    if (name) setMobileTitle(route.path, name);
+  },
+  { immediate: true },
+);
+onBeforeUnmount(() => clearMobileTitle(route.path));
 </script>
 
 <template>
-  <div class="dish-detail">
-    <nav class="dish-detail__back">
-      <RouterLink :to="{ name: 'stallDetail', params }">← 返回档口</RouterLink>
+  <div class="dish-detail" :class="{ 'is-mobile-app': isMobileApp }">
+    <nav v-if="!isMobileApp" class="dish-detail__back">
+      <RouterLink :to="{ name: 'stallDetail', params }"
+        ><AppIcon name="arrowLeft" /><span>返回档口</span></RouterLink
+      >
     </nav>
 
     <LoadingState v-if="loading" />
@@ -293,8 +308,8 @@ const defaultIllustration = computed(() => {
             </template>
           </div>
 
-          <!-- 核心操作区：写点评为主按钮，想吃为次按钮并排 -->
-          <div class="dish-detail__cta-row">
+          <!-- 核心操作区：桌面端内联展示；移动 App 壳移至底部吸底操作条 -->
+          <div v-if="!isMobileApp" class="dish-detail__cta-row">
             <RouterLink
               class="dish-detail__review-btn button-ink is-primary"
               :to="{ name: 'dishReviewCreate', params }"
@@ -388,6 +403,33 @@ const defaultIllustration = computed(() => {
       v-model="correctionOpen"
       :target="correctionTarget"
     />
+
+    <!-- 移动 App 壳专属吸底操作栏（传实拍 / 想吃 / 写点评） -->
+    <div
+      v-if="isMobileApp && data"
+      class="dish-detail__mobile-bar"
+      data-testid="dish-detail-mobile-bar"
+    >
+      <RouterLink
+        class="dish-detail__mobile-photo-btn"
+        :to="{ name: 'photoSubmission', params }"
+        aria-label="上传菜品实拍图"
+      >
+        <AppIcon name="camera" />
+        <span>传实拍</span>
+      </RouterLink>
+      <DishFavoriteButton
+        :key="`mobile-fav:${dishId}`"
+        :dish-id="dishId"
+        class="dish-detail__mobile-fav"
+      />
+      <RouterLink
+        class="dish-detail__mobile-write-btn button-ink is-primary"
+        :to="{ name: 'dishReviewCreate', params }"
+      >
+        写点评
+      </RouterLink>
+    </div>
   </div>
 </template>
 
@@ -400,8 +442,12 @@ const defaultIllustration = computed(() => {
     margin-bottom: var(--ft-space-3);
 
     a {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
       color: var(--ft-color-primary);
       font-weight: 700;
+      line-height: 1.2;
       text-decoration: none;
       transition: color var(--ft-transition-fast);
 
@@ -895,5 +941,119 @@ const defaultIllustration = computed(() => {
       }
     }
   }
+}
+
+.dish-detail.is-mobile-app {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding-bottom: calc(82px + var(--app-mobile-safe-bottom));
+
+  .dish-detail__main {
+    grid-template-columns: 1fr;
+    border-radius: 0;
+    border-left: 0;
+    border-right: 0;
+    border-top: 0;
+    box-shadow: none;
+  }
+
+  .dish-detail__hero-box {
+    border-right: none;
+    border-bottom: 1px solid var(--ft-border-subtle);
+  }
+
+  .dish-detail__content {
+    padding: 16px 14px;
+  }
+
+  .dish-detail__reviews {
+    margin-top: 18px;
+    padding: 0 14px;
+  }
+
+  .section-rule {
+    display: none;
+  }
+
+  .dish-reviews__header .section-title {
+    font-size: 20px;
+  }
+
+  .dish-reviews__quick-write-btn {
+    display: none;
+  }
+}
+
+.dish-detail__mobile-bar {
+  position: fixed;
+  z-index: 45;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px max(14px, var(--app-mobile-safe-right))
+    calc(10px + var(--app-mobile-safe-bottom))
+    max(14px, var(--app-mobile-safe-left));
+  border-top: 1px solid var(--ft-border-subtle);
+  background: rgb(var(--ft-overlay-paper-rgb) / 96%);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 -2px 14px rgb(58 36 24 / 7%);
+}
+
+.dish-detail__mobile-photo-btn {
+  flex: none;
+  min-width: 56px;
+  height: 44px;
+  min-height: 44px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border-radius: 10px;
+  color: var(--ft-color-text);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.dish-detail__mobile-photo-btn :deep(svg) {
+  width: 20px;
+  height: 20px;
+}
+
+.dish-detail__mobile-fav {
+  flex: 0.9;
+  :deep(button) {
+    width: 100%;
+    height: 44px;
+    min-height: 44px;
+    box-sizing: border-box;
+    padding: 0 12px;
+    justify-content: center;
+    font-size: 14px;
+    font-weight: 700;
+    border-radius: 12px;
+    background: var(--zine-paper-card);
+  }
+}
+
+.dish-detail__mobile-write-btn {
+  flex: 1.25;
+  height: 44px;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 0 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 800;
+  text-decoration: none;
 }
 </style>

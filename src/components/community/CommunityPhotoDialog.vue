@@ -8,6 +8,7 @@ import {
   watch,
 } from 'vue';
 import CommunityPhotoSlide from './CommunityPhotoSlide.vue';
+import AppIcon from '@/components/base/AppIcon.vue';
 import { useImageCarousel } from '@/composables/useImageCarousel.js';
 import {
   easeOutCubic,
@@ -412,7 +413,7 @@ onBeforeUnmount(() => {
         aria-label="上一张"
         @click="navigate(-1)"
       >
-        ‹
+        <AppIcon name="chevronLeft" />
       </button>
       <button
         v-if="index + 1 < images.length"
@@ -421,7 +422,7 @@ onBeforeUnmount(() => {
         aria-label="下一张"
         @click="navigate(1)"
       >
-        ›
+        <AppIcon name="chevronRight" />
       </button>
       <footer
         v-if="$slots.default"
@@ -562,8 +563,12 @@ onBeforeUnmount(() => {
   justify-self: start;
 }
 .photo-dialog button.photo-dialog__round {
-  font-size: 27px;
+  font-size: 24px;
   line-height: 1;
+}
+.photo-dialog__round svg {
+  width: 22px;
+  height: 22px;
 }
 .photo-dialog__original button,
 .photo-dialog__count,
