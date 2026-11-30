@@ -470,6 +470,74 @@ describe('CommunityFeedView', () => {
     edge.unmount();
   });
 
+  it('松手后保持原页流式定位完成平滑过渡，快划与连续滑动不卡手', async () => {
+    vi.useFakeTimers();
+    try {
+      fetchCommunityPosts.mockResolvedValue({ items: [] });
+      fetchMyCommunityFavorites.mockResolvedValue({ items: [] });
+      fetchMyCommunityPosts.mockResolvedValue({ items: [] });
+      const wrapper = mountView();
+      await flushPromises();
+      const stream = wrapper.get('.community-stream');
+      Object.defineProperty(
+        wrapper.get('.community-pager').element,
+        'clientWidth',
+        { value: 390 },
+      );
+
+      // 快速轻划（44px / 90ms）即可切到「收藏」，且过渡期间旧页保持 is-flow 避免打断动画
+      await stream.trigger('touchstart', {
+        touches: [{ clientX: 240, clientY: 100 }],
+      });
+      vi.advanceTimersByTime(90);
+      await stream.trigger('touchmove', {
+        touches: [{ clientX: 196, clientY: 104 }],
+      });
+      await stream.trigger('touchend', {
+        changedTouches: [{ clientX: 196, clientY: 104 }],
+      });
+      expect(wrapper.get('.community-tabs [aria-pressed="true"]').text()).toBe(
+        '收藏',
+      );
+      expect(wrapper.get('.community-feed-view').classes()).toContain(
+        'is-settling',
+      );
+      expect(
+        wrapper.get('.community-pager__page[aria-label="发现"]').classes(),
+      ).toContain('is-flow');
+      expect(
+        wrapper.get('.community-pager__page[aria-label="收藏"]').classes(),
+      ).not.toContain('is-flow');
+
+      // 过渡尚未结束时连续左划，可直接打断并切到「我的食记」
+      await stream.trigger('touchstart', {
+        touches: [{ clientX: 260, clientY: 100 }],
+      });
+      vi.advanceTimersByTime(80);
+      await stream.trigger('touchmove', {
+        touches: [{ clientX: 180, clientY: 102 }],
+      });
+      await stream.trigger('touchend', {
+        changedTouches: [{ clientX: 180, clientY: 102 }],
+      });
+      expect(wrapper.get('.community-tabs [aria-pressed="true"]').text()).toBe(
+        '我的食记',
+      );
+
+      vi.advanceTimersByTime(400);
+      await flushPromises();
+      expect(wrapper.get('.community-feed-view').classes()).not.toContain(
+        'is-settling',
+      );
+      expect(
+        wrapper.get('.community-pager__page[aria-label="我的食记"]').classes(),
+      ).toContain('is-flow');
+      wrapper.unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('发帖成功后再次打开使用空白预填数据', async () => {
     fetchCommunityPosts.mockResolvedValue({ items: [], total: 0 });
     fetchMyCommunityPosts.mockResolvedValue({ items: [], total: 0 });

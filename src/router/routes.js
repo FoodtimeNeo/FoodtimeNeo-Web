@@ -4,6 +4,17 @@
  */
 export const routes = [
   {
+    path: '/quick-review',
+    name: 'quickReview',
+    component: () => import('@/views/review/QuickReviewView.vue'),
+    meta: {
+      title: '一键点评',
+      layout: 'default',
+      requiresAuth: true,
+      nav: 'canteenList',
+    },
+  },
+  {
     path: '/canteens/:canteenId/stalls/:stallId/dishes/:dishId/price-history',
     name: 'dishPriceHistory',
     component: () => import('@/views/dish/DishPriceHistoryView.vue'),

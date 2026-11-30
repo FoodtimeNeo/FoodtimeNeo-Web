@@ -56,8 +56,8 @@ const currentLabel = computed(
   color: var(--ft-color-text);
   transition: border-color var(--ft-transition-fast);
 }
-.appearance-picker__select-wrap:focus-within {
-  outline: 2px dashed var(--ft-color-primary);
+.appearance-picker__select-wrap:has(:focus-visible) {
+  outline: 2px solid var(--ft-color-primary);
   outline-offset: 2px;
 }
 .appearance-picker__display {

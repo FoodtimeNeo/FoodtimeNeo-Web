@@ -11,14 +11,12 @@ import sketchFood3 from '@/assets/images/decoration/手绘美食03.png';
 import sketchFood4 from '@/assets/images/decoration/手绘美食04.png';
 import sketchFood5 from '@/assets/images/decoration/手绘美食05.png';
 
-import canteen1 from '@/assets/images/canteen/食堂1.png';
 import canteen2 from '@/assets/images/canteen/食堂2.png';
 import canteen3 from '@/assets/images/canteen/食堂3.png';
 import canteen4 from '@/assets/images/canteen/食堂4.png';
 import canteen5 from '@/assets/images/canteen/食堂5.png';
 import canteen6 from '@/assets/images/canteen/食堂6.png';
 import canteenXueyuan from '@/assets/images/canteen/学苑食堂.png';
-import stallNanbei from '@/assets/images/stalls/南北风味.png';
 import stall01 from '@/assets/images/stalls/档口01.webp';
 
 /**
@@ -39,19 +37,25 @@ export const DEFAULT_DISH_IMAGES = [
 ];
 
 /**
- * 食堂差异化配图映射表
- * 专门解决“明湖餐厅2楼”、“明湖餐厅3楼”复用同一张外景图的视觉重复问题
+ * 食堂实景兜底配图映射表（仅当后端未提供 coverImageUrl 时使用）
+ * 严格按建筑招牌实拍一一对应：
+ * - canteen1 / canteenXueyuan: 学苑餐厅
+ * - canteen2: 明湖餐厅外景
+ * - canteen3: 学生活动服务中心（学活）
+ * - canteen4: 学生四食堂（学四）
+ * - canteen5: 留园食堂
+ * - canteen6: 东区学生餐厅
  */
 export const CANTEEN_IMAGE_OVERRIDES = {
-  明湖餐厅1楼: canteen1,
+  明湖餐厅1楼: canteen2,
   明湖餐厅2楼: canteen2,
-  明湖餐厅3楼: canteen3,
-  学活一楼: canteen4,
+  明湖餐厅3楼: canteen2,
+  学活一楼: canteen3,
   学活二楼: stall01,
-  东区学生餐厅: canteen5,
-  学四食堂: canteen6,
+  学四食堂: canteen4,
+  留园食堂: canteen5,
+  东区学生餐厅: canteen6,
   学苑餐厅: canteenXueyuan,
-  留园食堂: stallNanbei,
 };
 
 /**
@@ -109,15 +113,21 @@ export function getDishCoverImage(dish) {
 
 /**
  * 获取食堂封面图：
- * 若匹配到指定食堂差异化替换规则，则使用差异化真实实景图片；否则使用原 coverImageUrl
+ * 优先使用后端真实 coverImageUrl；仅当为空时，按食堂名回退到对应的真实建筑本地兜底图。
  */
 export function getCanteenCoverImage(canteen) {
   if (!canteen) return '';
+  if (
+    typeof canteen.coverImageUrl === 'string' &&
+    canteen.coverImageUrl.trim()
+  ) {
+    return canteen.coverImageUrl;
+  }
   const name = canteen.name || '';
   if (CANTEEN_IMAGE_OVERRIDES[name]) {
     return CANTEEN_IMAGE_OVERRIDES[name];
   }
-  return canteen.coverImageUrl || canteen1;
+  return canteen2;
 }
 
 /**

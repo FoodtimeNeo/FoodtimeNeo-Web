@@ -10,7 +10,6 @@ import {
   hallDistanceMeters,
 } from '@/utils/campusProjection.js';
 import {
-  CANTEEN_IMAGE_OVERRIDES,
   getCanteenCoverImage,
   getDishCoverImage,
 } from '@/utils/homeVisuals.js';
@@ -164,8 +163,12 @@ function recFallbackCover(item) {
 }
 
 function hallRemoteCover(hall) {
-  if (!hall || CANTEEN_IMAGE_OVERRIDES[hall.name]) return '';
+  if (!hall) return '';
   return safeMediaUrl(hall.coverImageUrl || '');
+}
+
+function hallFallbackCover(hall) {
+  return getCanteenCoverImage({ ...hall, coverImageUrl: '' });
 }
 </script>
 
@@ -380,7 +383,7 @@ function hallRemoteCover(hall) {
             <img
               v-else
               class="mobile-dining__cover-img"
-              :src="getCanteenCoverImage(hall)"
+              :src="hallFallbackCover(hall)"
               :alt="hall.name"
               loading="lazy"
               decoding="async"
@@ -401,12 +404,24 @@ function hallRemoteCover(hall) {
         </RouterLink>
       </div>
     </section>
+
+    <!-- 右下角一键点评悬浮按钮（1:1 复刻 Android DiningScreen） -->
+    <RouterLink
+      v-if="auth.isAuthenticated"
+      class="mobile-dining__quick-review-fab"
+      :to="{ name: 'quickReview' }"
+      aria-label="一键点评"
+      title="一键点评"
+      data-testid="mobile-quick-review-fab"
+    >
+      <AppIcon name="edit" class="mobile-dining__quick-review-icon" />
+    </RouterLink>
   </div>
 </template>
 
 <style scoped>
 .mobile-dining {
-  padding: 12px 14px 20px;
+  padding: 12px 14px 84px;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -866,5 +881,31 @@ function hallRemoteCover(hall) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.mobile-dining__quick-review-fab {
+  position: fixed;
+  right: 16px;
+  bottom: calc(76px + var(--app-mobile-safe-bottom));
+  z-index: 30;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--ft-color-primary);
+  color: #fff;
+  box-shadow: 0 6px 18px rgb(194 43 22 / 34%);
+  transition: transform var(--ft-transition-fast);
+}
+
+.mobile-dining__quick-review-fab:active {
+  transform: scale(0.94);
+}
+
+.mobile-dining__quick-review-icon {
+  width: 22px;
+  height: 22px;
 }
 </style>
