@@ -49,22 +49,69 @@ export function priceRuns(history) {
   return runs;
 }
 
-export function stepCoordinates(run, width = 360, height = 260, axisSize = 14) {
-  const maximum = Math.max(1, ...run.points.map((p) => p.price)) * 1.1;
+export function stepCoordinates(run, width = 360, height = 210, axisSize = 12) {
+  const prices = run.points.map((p) => p.price);
+  const rawMin = prices.length ? Math.min(...prices) : 0;
+  const rawMax = prices.length ? Math.max(...prices) : 1;
+  let minimum;
+  let maximum;
+  if (rawMax === rawMin) {
+    if (rawMax === 0) {
+      minimum = 0;
+      maximum = 2;
+    } else {
+      const pad =
+        rawMax < 2
+          ? Number(Math.max(0.5, rawMax * 0.5).toFixed(2))
+          : Math.max(1, Math.ceil(rawMax * 0.15));
+      minimum = Math.max(0, Number((rawMax - pad).toFixed(2)));
+      maximum = Number((rawMax + pad).toFixed(2));
+    }
+  } else {
+    const spread = rawMax - rawMin;
+    const pad = Math.max(0.5, Number((spread * 0.25).toFixed(2)));
+    minimum = Math.max(0, Number((rawMin - pad).toFixed(2)));
+    maximum = Number((rawMax + pad).toFixed(2));
+  }
+  const mid = Number(((minimum + maximum) / 2).toFixed(2));
+  const ticks = [minimum, mid, maximum];
   const labelLength = Math.max(
-    ...[0, maximum / 2, maximum].map((value) => axisAmount(value).length),
+    ...ticks.map((value) => axisAmount(value).length),
   );
-  const left = Math.min(width - 80, Math.max(48, labelLength * axisSize + 16));
-  const right = width - 16,
-    top = 24,
-    bottom = height - 38;
+  const left = Math.min(
+    width - 80,
+    Math.max(46, labelLength * (axisSize * 0.72) + 14),
+  );
+  const right = width - 16;
+  const top = 18;
+  const bottom = height - 32;
   const span = Math.max(1, run.end - run.start);
+  const valueSpan = Math.max(0.01, maximum - minimum);
   const x = (time) => left + ((time - run.start) / span) * (right - left);
-  const y = (price) => bottom - (price / maximum) * (bottom - top);
+  const y = (price) =>
+    bottom - ((price - minimum) / valueSpan) * (bottom - top);
   const points = run.points.map((p) => ({ ...p, x: x(p.time), y: y(p.price) }));
   let path = '';
   for (const [i, point] of points.entries())
     path += i ? ` H ${point.x} V ${point.y}` : `M ${point.x} ${point.y}`;
   if (points.length) path += ` H ${right}`;
-  return { path, points, left, right, top, bottom, maximum };
+  const areaPath = points.length
+    ? `${path} V ${bottom} H ${points[0].x} Z`
+    : '';
+  const endPoint = points.length
+    ? { x: right, y: points.at(-1).y, price: points.at(-1).price }
+    : null;
+  return {
+    path,
+    areaPath,
+    points,
+    endPoint,
+    left,
+    right,
+    top,
+    bottom,
+    minimum,
+    maximum,
+    ticks,
+  };
 }

@@ -4,6 +4,7 @@ import { clearAsyncDataCache } from '@/composables/useAsyncData.js';
 import { useRoute } from 'vue-router';
 import { ElDialog } from 'element-plus';
 import { useAuthStore } from '@/store/useAuthStore.js';
+import { useAppShell, useMobileTitle } from '@/composables/useAppShell.js';
 import { fetchDish } from '@/api/dish.api.js';
 import {
   fetchPriceHistory,
@@ -18,18 +19,24 @@ import LoadingState from '@/components/base/LoadingState.vue';
 import ErrorState from '@/components/base/ErrorState.vue';
 import EmptyState from '@/components/base/EmptyState.vue';
 import AppIcon from '@/components/base/AppIcon.vue';
-const route = useRoute(),
-  auth = useAuthStore();
-const days = ref(0),
-  data = ref(null),
-  loading = ref(false),
-  error = ref('');
-const writing = ref(false),
-  mutationError = ref(''),
-  dialog = ref(null),
-  shown = ref(20);
+
+const route = useRoute();
+const auth = useAuthStore();
+const { isMobileApp } = useAppShell();
+const { setMobileTitle, clearMobileTitle } = useMobileTitle();
+
+const days = ref(0);
+const data = ref(null);
+const loading = ref(false);
+const error = ref('');
+const writing = ref(false);
+const mutationError = ref('');
+const dialog = ref(null);
+const shown = ref(20);
 const form = reactive({ price: '', priceUnit: 'unspecified' });
-let reader, writer;
+let reader;
+let writer;
+
 const runs = computed(() => priceRuns(data.value));
 const records = computed(() => [...(data.value?.records || [])].reverse());
 const manage = computed(
@@ -38,6 +45,21 @@ const manage = computed(
 const scope = computed(() =>
   JSON.stringify([auth.user?.id, route.params, days.value]),
 );
+
+const trendBadge = computed(() => {
+  if (!runs.value.length) return { label: '暂无数据', tone: 'neutral' };
+  const lastRun = runs.value.at(-1);
+  if (!lastRun || lastRun.points.length <= 1) {
+    return { label: '价格稳定', tone: 'neutral' };
+  }
+  const first = lastRun.points[0].price;
+  const latest = lastRun.points.at(-1).price;
+  const delta = Number((latest - first).toFixed(2));
+  if (delta === 0) return { label: '价格持平', tone: 'neutral' };
+  if (delta > 0) return { label: `上涨 ¥${delta.toFixed(2)}`, tone: 'up' };
+  return { label: `下降 ¥${Math.abs(delta).toFixed(2)}`, tone: 'down' };
+});
+
 async function load() {
   reader?.abort();
   const controller = new AbortController();
@@ -67,6 +89,7 @@ async function load() {
     if (!controller.signal.aborted) loading.value = false;
   }
 }
+
 watch(
   scope,
   () => {
@@ -77,10 +100,21 @@ watch(
   },
   { immediate: true },
 );
+
+watch(
+  () => data.value?.dishName,
+  (name) => {
+    setMobileTitle(route.path, name ? `${name} · 价格走势` : '价格变化');
+  },
+  { immediate: true },
+);
+
 onBeforeUnmount(() => {
+  clearMobileTitle(route.path);
   reader?.abort();
   writer?.abort();
 });
+
 function open(entry, action) {
   if (!manage.value || writing.value) return;
   form.price = entry.price === null ? '' : String(entry.price);
@@ -92,6 +126,7 @@ function open(entry, action) {
     latest: entry.id === data.value.records.at(-1)?.id,
   };
 }
+
 async function submit() {
   if (!dialog.value || writing.value || !manage.value) return;
   if (dialog.value.action === 'edit') {
@@ -101,9 +136,9 @@ async function submit() {
       return;
     }
   }
-  const target = dialog.value,
-    id = data.value.dishId,
-    revision = data.value.revision;
+  const target = dialog.value;
+  const id = data.value.dishId;
+  const revision = data.value.revision;
   const controller = new AbortController();
   writer = controller;
   writing.value = true;
@@ -137,99 +172,132 @@ async function submit() {
   }
 }
 </script>
+
 <template>
-  <main class="price-history">
-    <RouterLink
-      class="price-history__back"
-      :to="{ name: 'dishDetail', params: route.params }"
-      ><AppIcon name="arrowLeft" /><span>返回菜品</span></RouterLink
-    >
-    <h1 class="section-title">价格变化</h1>
-    <p>系统保存的价格记录 · 北京时间。起点不代表菜品开始售卖日期。</p>
-    <nav class="ranges" aria-label="价格历史时间范围">
-      <button
-        v-for="[value, label] in [
-          [0, '全部'],
-          [30, '近30天'],
-          [90, '近90天'],
-        ]"
-        :key="value"
-        type="button"
-        class="button-ink"
-        :class="{ 'is-primary': days === value }"
-        :aria-pressed="days === value"
-        :disabled="writing || loading"
-        @click="days = value"
+  <component
+    :is="isMobileApp ? 'div' : 'main'"
+    class="price-history"
+    :class="{ 'is-mobile-app': isMobileApp }"
+  >
+    <template v-if="!isMobileApp">
+      <RouterLink
+        class="price-history__back"
+        :to="{ name: 'dishDetail', params: route.params }"
       >
-        {{ label }}
-      </button>
-      <button
-        type="button"
-        class="button-ink"
-        :disabled="writing || loading"
-        @click="load"
-      >
-        刷新价格记录
-      </button>
-    </nav>
-    <LoadingState v-if="loading" />
+        <AppIcon name="arrowLeft" /><span>返回菜品</span>
+      </RouterLink>
+      <h1 class="section-title">价格变化</h1>
+    </template>
+
+    <LoadingState v-if="loading" message="正在读取价格走势…" />
     <ErrorState v-else-if="error" :description="error" @retry="load" />
     <template v-else-if="data">
-      <h2>{{ data.dishName }}</h2>
-      <p class="current">
-        当前 {{ recordedPrice(data.currentPrice, data.priceUnit) }}
-      </p>
-      <p>相邻同价合并为直线；单位变化或价格未知时断开，不跨单位比较涨跌。</p>
+      <section class="price-history__summary">
+        <div class="price-history__summary-top">
+          <h2 class="price-history__dish">{{ data.dishName }}</h2>
+          <span class="price-history__badge" :class="`is-${trendBadge.tone}`">
+            {{ trendBadge.label }}
+          </span>
+        </div>
+        <div class="price-history__price-row">
+          <strong class="price-history__current">
+            {{ recordedPrice(data.currentPrice, data.priceUnit) }}
+          </strong>
+          <button
+            type="button"
+            class="price-history__refresh"
+            :disabled="writing || loading"
+            aria-label="刷新价格记录"
+            @click="load"
+          >
+            刷新
+          </button>
+        </div>
+      </section>
+
+      <nav class="price-history__ranges" aria-label="价格历史时间范围">
+        <button
+          v-for="[value, label] in [
+            [0, '全部'],
+            [30, '近30天'],
+            [90, '近90天'],
+          ]"
+          :key="value"
+          type="button"
+          class="price-history__range"
+          :class="{ 'is-active': days === value }"
+          :aria-pressed="days === value"
+          :disabled="writing || loading"
+          @click="days = value"
+        >
+          {{ label }}
+        </button>
+      </nav>
+
       <PriceHistoryChart v-for="(run, index) in runs" :key="index" :run="run" />
       <EmptyState
         v-if="!runs.length"
         title="暂无可绘制的价格"
         description="价格未知时不会按零元绘制。"
       />
-      <p v-if="data.records.length === 1">
-        当前仅有一条有效记录，暂无涨跌变化。
+
+      <p class="price-history__footnote">
+        北京时间 · 同价自动合并，不同单位分段展示
       </p>
-      <h2>记录明细</h2>
-      <p v-if="manage">
-        更正保留原记录时间；删除后用户不再看到该值。唯一记录只能更正。
-      </p>
-      <ol class="records">
-        <li v-for="entry in records.slice(0, shown)" :key="entry.id">
-          <strong>{{ recordedPrice(entry.price, entry.priceUnit) }}</strong>
-          <span
-            >{{ formatTime(entry.recordedAt)
-            }}{{ entry.origin === 'baseline' ? ' · 上线起点' : ''
-            }}{{ entry.carriedForward ? ' · 区间前沿用' : '' }}</span
-          >
-          <div v-if="manage" class="row-actions">
-            <button
-              class="button-ink"
-              type="button"
-              :disabled="writing"
-              @click="open(entry, 'edit')"
-            >
-              更正
-            </button>
-            <button
-              class="button-ink"
-              type="button"
-              :disabled="writing || data.totalRecords === 1"
-              @click="open(entry, 'delete')"
-            >
-              删除
-            </button>
-          </div>
-        </li>
-      </ol>
-      <button
-        v-if="shown < records.length"
-        type="button"
-        class="button-ink"
-        @click="shown += 20"
-      >
-        显示更早记录
-      </button>
+
+      <section class="price-history__records-card" aria-label="记录明细">
+        <div class="price-history__records-head">
+          <h3>记录明细</h3>
+          <span>共 {{ records.length }} 条</span>
+        </div>
+        <p v-if="manage" class="price-history__manage-hint">
+          更正保留原时间；唯一记录不可删除。
+        </p>
+        <ol class="records">
+          <li v-for="entry in records.slice(0, shown)" :key="entry.id">
+            <div class="records__main">
+              <strong>{{ recordedPrice(entry.price, entry.priceUnit) }}</strong>
+              <span class="records__meta">
+                {{ formatTime(entry.recordedAt) }}
+                <em v-if="entry.origin === 'baseline'" class="records__tag"
+                  >上线起点</em
+                >
+                <em v-if="entry.carriedForward" class="records__tag"
+                  >区间前沿用</em
+                >
+              </span>
+            </div>
+            <div v-if="manage" class="row-actions">
+              <button
+                class="records__action"
+                type="button"
+                :disabled="writing"
+                @click="open(entry, 'edit')"
+              >
+                更正
+              </button>
+              <button
+                class="records__action is-danger"
+                type="button"
+                :disabled="writing || data.totalRecords === 1"
+                @click="open(entry, 'delete')"
+              >
+                删除
+              </button>
+            </div>
+          </li>
+        </ol>
+        <button
+          v-if="shown < records.length"
+          type="button"
+          class="price-history__more"
+          @click="shown += 20"
+        >
+          显示更早记录
+        </button>
+      </section>
     </template>
+
     <ElDialog
       class="price-history-dialog"
       :model-value="!!dialog"
@@ -309,59 +377,306 @@ async function submit() {
         </div>
       </template>
     </ElDialog>
-  </main>
+  </component>
 </template>
+
 <style scoped lang="scss">
 .price-history {
-  max-width: 900px;
-  margin: auto;
-  padding: 16px;
+  max-width: 780px;
+  margin: 0 auto;
+  padding: 18px 16px 32px;
   display: grid;
-  gap: 16px;
+  gap: 14px;
   overflow-wrap: anywhere;
 }
+
+.price-history.is-mobile-app {
+  max-width: none;
+  margin: 0;
+  padding: 12px 14px 28px;
+  gap: 12px;
+}
+
 .price-history__back {
   justify-self: start;
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  color: var(--ft-color-primary);
+  font-weight: 700;
   line-height: 1.2;
 }
+
 .price-history > * {
   min-width: 0;
 }
-.ranges,
-.row-actions {
+
+.price-history__summary {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid var(--ft-border-subtle);
+  background: var(--zine-paper-card-alt);
+}
+
+.price-history__summary-top {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.price-history__dish {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--ft-color-text);
+}
+
+.price-history__badge {
+  flex: none;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.3;
+  background: var(--zine-paper-card);
+  color: var(--ft-color-text-muted);
+  border: 1px solid var(--ft-border-subtle);
+
+  &.is-up {
+    background: var(--zine-stamp-red-soft);
+    border-color: transparent;
+    color: var(--ft-color-primary);
+  }
+
+  &.is-down {
+    background: rgb(46 138 87 / 14%);
+    border-color: transparent;
+    color: #2e8a57;
+  }
+}
+
+.price-history__price-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
   gap: 12px;
 }
-button,
-input {
-  min-height: 44px;
+
+.price-history__current {
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.15;
+  color: var(--ft-color-primary);
+  font-variant-numeric: tabular-nums;
 }
-select {
-  height: auto;
-  min-height: 44px;
-  padding: 10px 34px 10px 12px;
+
+.price-history__refresh {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--ft-border-control);
+  background: var(--zine-paper-card);
+  color: var(--ft-color-text-muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
 }
+
+.price-history__ranges {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  border: 1px solid var(--ft-border-subtle);
+  background: var(--zine-paper-card-alt);
+}
+
+.price-history__range {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ft-color-text-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background var(--ft-transition-fast),
+    color var(--ft-transition-fast);
+
+  &.is-active {
+    background: var(--zine-paper-card);
+    color: var(--ft-color-primary);
+    font-weight: 700;
+    box-shadow: 0 1px 3px rgb(0 0 0 / 8%);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+}
+
+.price-history__footnote {
+  margin: -4px 4px 0;
+  font-size: 11.5px;
+  color: var(--ft-color-text-muted);
+}
+
+.price-history__records-card {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid var(--ft-border-subtle);
+  background: var(--zine-paper-card-alt);
+}
+
+.price-history__records-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+
+  h3 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--ft-color-text);
+  }
+
+  span {
+    font-size: 12px;
+    color: var(--ft-color-text-muted);
+  }
+}
+
+.price-history__manage-hint {
+  margin: -4px 0 0;
+  font-size: 12px;
+  color: var(--ft-color-text-muted);
+}
+
 .records {
   list-style: none;
   padding: 0;
   margin: 0;
   display: grid;
-  gap: 12px;
 }
+
 .records li {
   display: grid;
   gap: 8px;
-  border-bottom: 1px dashed var(--ft-color-border);
-  padding-bottom: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--ft-border-subtle);
 }
-.current {
-  font-size: 1.25rem;
-  font-weight: 700;
+
+.records li:first-child {
+  padding-top: 4px;
+  border-top: 0;
 }
+
+.records__main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 10px;
+
+  strong {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--ft-color-text);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.records__meta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--ft-color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.records__tag {
+  font-style: normal;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--zine-paper-card);
+  border: 1px solid var(--ft-border-subtle);
+  font-size: 11px;
+  color: var(--ft-color-text-muted);
+}
+
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.records__action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--ft-border-control);
+  background: var(--zine-paper-card);
+  color: var(--ft-color-text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+
+  &.is-danger {
+    color: var(--ft-color-danger);
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+}
+
+.price-history__more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 38px;
+  border-radius: 10px;
+  border: 1px solid var(--ft-border-subtle);
+  background: var(--zine-paper-card);
+  color: var(--ft-color-text-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 label {
   display: grid;
   gap: 8px;

@@ -36,3 +36,48 @@ export function noticeHeading(content) {
   }
   return title;
 }
+
+export function noticePreviewExcerpt(content) {
+  const tokens = markdown.parse(content || '', {});
+  const heading = noticeHeading(content);
+  const parts = [];
+  let skippedHeading = false;
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i];
+    if (token.type === 'heading_open') {
+      const inline = tokens[i + 1];
+      const text = (inline?.children || [])
+        .map((t) =>
+          ['text', 'code_inline'].includes(t.type)
+            ? t.content
+            : ['softbreak', 'hardbreak'].includes(t.type)
+              ? ' '
+              : '',
+        )
+        .join('')
+        .trim();
+      if (!skippedHeading && heading && text === heading) {
+        skippedHeading = true;
+        i += 2;
+        continue;
+      }
+      if (text) parts.push(text);
+      i += 2;
+      continue;
+    }
+    if (token.type === 'inline' && token.children) {
+      const text = token.children
+        .map((t) =>
+          ['text', 'code_inline'].includes(t.type)
+            ? t.content
+            : ['softbreak', 'hardbreak'].includes(t.type)
+              ? ' '
+              : '',
+        )
+        .join('')
+        .trim();
+      if (text) parts.push(text);
+    }
+  }
+  return parts.join(' ').replace(/\s+/g, ' ').trim();
+}

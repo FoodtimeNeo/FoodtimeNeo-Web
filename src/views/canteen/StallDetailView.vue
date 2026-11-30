@@ -9,16 +9,19 @@ import { useCatalogSearch } from '@/composables/useCatalogSearch.js';
 import { useAppShell, useMobileTitle } from '@/composables/useAppShell.js';
 import CatalogSearch from '@/components/canteen/CatalogSearch.vue';
 import DishPriceCard from '@/components/canteen/DishPriceCard.vue';
+import MediaImage from '@/components/base/MediaImage.vue';
 import LoadingState from '@/components/base/LoadingState.vue';
 import EmptyState from '@/components/base/EmptyState.vue';
 import ErrorState from '@/components/base/ErrorState.vue';
 import AppIcon from '@/components/base/AppIcon.vue';
 import CatalogQuickActions from '@/components/admin/CatalogQuickActions.vue';
+
 const route = useRoute();
 const { isMobileApp } = useAppShell();
 const { setMobileTitle, clearMobileTitle } = useMobileTitle();
 const canteenId = computed(() => String(route.params.canteenId));
 const stallId = computed(() => String(route.params.stallId));
+
 const {
   data: stall,
   error,
@@ -28,16 +31,17 @@ const {
 } = useAsyncData(
   async (options) => {
     const stalls = await fetchStalls(canteenId.value, options);
-    const stall = stalls.find((item) => item.id === stallId.value);
-    if (!stall)
+    const found = stalls.find((item) => item.id === stallId.value);
+    if (!found)
       throw new ApiError('档口不存在或已停用', {
         status: 404,
         code: 'NOT_FOUND',
       });
-    return stall;
+    return found;
   },
   { cacheKey: `stall:${canteenId.value}:${stallId.value}`, ttl: 0 },
 );
+
 const {
   data: dishItems,
   error: dishesError,
@@ -49,21 +53,26 @@ const {
   cacheKey: `dishes:${stallId.value}`,
   ttl: 0,
 });
+
 watch(stallPending, (pending) => {
   if (!pending && stall.value && !error.value) loadDishes();
 });
+
 const data = computed(() =>
   stall.value ? { stall: stall.value, dishes: dishItems.value } : null,
 );
+
 const { query, matches: dishes } = useCatalogSearch(
   () => data.value?.dishes || [],
   () => `dishes:${stallId.value}`,
 );
+
 const sortedDishes = computed(() =>
   [...dishes.value].sort(
     (a, b) => (b.averageScore ?? -1) - (a.averageScore ?? -1),
   ),
 );
+
 watch(
   () => stall.value?.name,
   (name) => {
@@ -71,21 +80,75 @@ watch(
   },
   { immediate: true },
 );
+
 onBeforeUnmount(() => clearMobileTitle(route.path));
 </script>
+
 <template>
   <div class="stall-detail" :class="{ 'is-mobile-app': isMobileApp }">
     <nav v-if="!isMobileApp" class="stall-detail__back">
-      <RouterLink :to="{ name: 'canteenDetail', params: { canteenId } }"
-        ><AppIcon name="arrowLeft" /><span>返回食堂</span></RouterLink
-      >
+      <RouterLink :to="{ name: 'canteenDetail', params: { canteenId } }">
+        <AppIcon name="arrowLeft" /><span>返回食堂</span>
+      </RouterLink>
     </nav>
+
     <LoadingState v-if="loading" />
     <ErrorState v-else-if="error" :description="error.message" @retry="load" />
+
     <template v-else-if="data">
-      <header class="stall-detail__hero" :class="{ 'torn-edge': !isMobileApp }">
-        <span v-if="!isMobileApp" class="sticker sticker--r-1">档口菜单</span>
-        <h1 class="section-title">{{ data.stall.name }}</h1>
+      <div v-if="isMobileApp" class="stall-detail__mobile-top">
+        <header class="stall-detail__mobile-card">
+          <MediaImage
+            v-if="data.stall.coverImageUrl"
+            class="stall-detail__mobile-cover"
+            compact
+            fit="cover"
+            :src="data.stall.coverImageUrl"
+            alt=""
+          />
+          <span v-else class="stall-detail__mobile-badge" aria-hidden="true">
+            <AppIcon name="store" />
+          </span>
+          <div class="stall-detail__mobile-meta">
+            <h1>{{ data.stall.name }}</h1>
+            <p v-if="!dishesLoading && !dishesError">
+              {{ data.dishes.length }} 道菜品
+              <template v-if="data.stall.description">
+                · {{ data.stall.description }}
+              </template>
+            </p>
+          </div>
+          <RouterLink
+            class="stall-detail__canteen-link"
+            :to="{ name: 'canteenDetail', params: { canteenId } }"
+          >
+            <span>进食堂</span><AppIcon name="chevronRight" />
+          </RouterLink>
+        </header>
+
+        <VenueRatingSummary type="stall" :target-id="stallId" compact />
+
+        <div class="stall-detail__mobile-actions">
+          <RouterLink
+            class="stall-detail__nav-strip"
+            :to="{
+              name: 'campusMap',
+              query: { hall: canteenId, navigate: '1' },
+            }"
+          >
+            <AppIcon name="map" class="stall-detail__action-icon" />
+            <span class="stall-detail__nav-text">地图导航 · 去这里</span>
+            <AppIcon name="chevronRight" class="stall-detail__nav-chevron" />
+          </RouterLink>
+          <RouterLink
+            class="stall-detail__submit-pill"
+            :to="{ name: 'dishSubmission', params: { canteenId, stallId } }"
+          >
+            <AppIcon name="plus" class="stall-detail__action-icon" />
+            <span>投稿菜品</span>
+          </RouterLink>
+        </div>
+
         <CatalogQuickActions
           :id="stallId"
           type="stalls"
@@ -93,39 +156,62 @@ onBeforeUnmount(() => clearMobileTitle(route.path));
           @updated="load"
           @images-changed="load"
         />
-        <img
-          v-if="!isMobileApp"
-          src="@/assets/images/decoration02/C/illustrations/C_doodle-food-bowl.png"
-          alt=""
-          class="stall-detail__hero-doodle"
-          aria-hidden="true"
-        />
-        <span
-          v-if="!dishesLoading && !dishesError"
-          class="stall-detail__dish-count stamp"
-          >{{ data.dishes.length }} 道菜品</span
-        >
-        <VenueRatingSummary type="stall" :target-id="stallId" />
-        <div class="stall-detail__hero-actions">
-          <RouterLink
-            class="button-ink is-primary"
-            :to="{
-              name: 'campusMap',
-              query: { hall: canteenId, navigate: '1' },
-            }"
-            ><span>去这里</span><AppIcon name="chevronRight"
-          /></RouterLink>
-          <RouterLink
-            class="button-ink"
-            :to="{ name: 'dishSubmission', params: { canteenId, stallId } }"
-            >投稿菜品</RouterLink
-          >
-        </div>
-      </header>
-      <div v-if="!isMobileApp" class="section-rule">
-        <span class="section-rule__index">04</span>
-        <span class="section-rule__line"></span>
       </div>
+
+      <template v-else>
+        <header class="stall-detail__hero">
+          <div class="stall-detail__hero-head">
+            <MediaImage
+              v-if="data.stall.coverImageUrl"
+              class="stall-detail__hero-cover"
+              compact
+              fit="cover"
+              :src="data.stall.coverImageUrl"
+              alt=""
+            />
+            <div class="stall-detail__hero-copy">
+              <div class="stall-detail__hero-title-row">
+                <h1 class="section-title">{{ data.stall.name }}</h1>
+                <span
+                  v-if="!dishesLoading && !dishesError"
+                  class="stall-detail__count-pill"
+                >
+                  {{ data.dishes.length }} 道菜品
+                </span>
+              </div>
+              <p v-if="data.stall.description" class="stall-detail__summary">
+                {{ data.stall.description }}
+              </p>
+            </div>
+            <div class="stall-detail__hero-actions">
+              <RouterLink
+                class="button-ink is-primary"
+                :to="{
+                  name: 'campusMap',
+                  query: { hall: canteenId, navigate: '1' },
+                }"
+              >
+                <span>去这里</span><AppIcon name="chevronRight" />
+              </RouterLink>
+              <RouterLink
+                class="button-ink"
+                :to="{ name: 'dishSubmission', params: { canteenId, stallId } }"
+              >
+                投稿菜品
+              </RouterLink>
+            </div>
+          </div>
+          <VenueRatingSummary type="stall" :target-id="stallId" />
+          <CatalogQuickActions
+            :id="stallId"
+            type="stalls"
+            :back-to="{ name: 'canteenDetail', params: { canteenId } }"
+            @updated="load"
+            @images-changed="load"
+          />
+        </header>
+      </template>
+
       <LoadingState v-if="dishesLoading" />
       <ErrorState
         v-else-if="dishesError"
@@ -137,10 +223,11 @@ onBeforeUnmount(() => clearMobileTitle(route.path));
           v-if="data.dishes.length"
           v-model="query"
           label="搜索菜品"
-          placeholder="输入当前档口的菜名"
+          placeholder="搜索当前档口菜品…"
           :count="dishes.length"
           :total="data.dishes.length"
           unit="道菜品"
+          :compact="isMobileApp"
         />
         <EmptyState
           v-if="!dishes.length"
@@ -177,7 +264,7 @@ onBeforeUnmount(() => clearMobileTitle(route.path));
 <style scoped lang="scss">
 .stall-detail {
   width: min(calc(100% - var(--zine-page-padding) * 2), var(--page-max-width));
-  margin: var(--ft-space-5) auto;
+  margin: var(--ft-space-4) auto var(--ft-space-6);
 
   &__back {
     margin-bottom: var(--ft-space-3);
@@ -193,74 +280,219 @@ onBeforeUnmount(() => clearMobileTitle(route.path));
     }
   }
 
-  &__summary {
-    margin: var(--ft-space-2) 0 0;
-    color: var(--ft-color-text-muted);
+  &__hero {
+    margin-bottom: 18px;
+    padding: 20px 22px;
+    border-radius: 16px;
+    border: 1px solid var(--ft-border-subtle);
+    background: var(--zine-paper-card);
   }
 
-  &__hero {
-    position: relative;
-    margin-bottom: var(--ft-space-4);
-    padding: clamp(24px, 5vw, 48px);
-    border: 1px solid var(--ft-color-secondary);
-    background:
-      var(--zine-decor-food-sketch-2) right 28px center / 150px auto no-repeat,
-      var(--ft-color-surface);
+  &__hero-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px 18px;
+  }
 
-    .stall-detail__hero-doodle {
-      position: absolute;
-      top: 20px;
-      right: 28px;
-      width: 68px;
-      height: auto;
-      opacity: 0.85;
-      transform: rotate(5deg);
-      pointer-events: none;
-      filter: drop-shadow(1px 2px 0 rgba(58, 36, 24, 0.08));
+  &__hero-cover {
+    width: 64px;
+    height: 64px;
+    min-height: 0;
+    border-radius: 12px;
+    overflow: hidden;
+    flex: none;
+  }
+
+  &__hero-copy {
+    flex: 1;
+    min-width: 200px;
+  }
+
+  &__hero-title-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+
+    h1 {
+      margin: 0;
+      font-size: clamp(22px, 3vw, 28px);
+      line-height: 1.25;
     }
+  }
+
+  &__count-pill {
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: var(--zine-paper-card-alt);
+    border: 1px solid var(--ft-border-subtle);
+    color: var(--ft-color-text-muted);
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  &__summary {
+    margin: 6px 0 0;
+    color: var(--ft-color-text-muted);
+    font-size: 14px;
   }
 
   &__hero-actions {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 10px;
-    margin-top: var(--ft-space-2);
+    gap: 8px;
   }
 
   &__list {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--ft-space-2);
-    margin: var(--ft-space-3) 0 0;
+    gap: 12px;
+    margin: 12px 0 0;
     padding: 0;
     list-style: none;
   }
+}
 
-  &__dish-count {
-    align-self: flex-start;
-    margin: var(--ft-space-1) 0 var(--ft-space-2);
+.stall-detail__mobile-top {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.stall-detail__mobile-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid var(--ft-border-subtle);
+  background: var(--zine-paper-card-alt);
+}
+
+.stall-detail__mobile-cover {
+  width: 52px;
+  height: 52px;
+  min-height: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  flex: none;
+}
+
+.stall-detail__mobile-badge {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--zine-stamp-red-soft);
+  color: var(--ft-color-primary);
+  font-size: 22px;
+}
+
+.stall-detail__mobile-meta {
+  flex: 1;
+  min-width: 0;
+
+  h1 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 800;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
   }
+
+  p {
+    margin: 3px 0 0;
+    font-size: 12px;
+    color: var(--ft-color-text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+.stall-detail__canteen-link {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--ft-border-subtle);
+  background: var(--zine-paper-card);
+  color: var(--ft-color-text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.stall-detail__mobile-actions {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.stall-detail__nav-strip {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: 12px;
+  background: var(--zine-stamp-red-soft);
+  color: var(--ft-color-primary);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.stall-detail__nav-text {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stall-detail__nav-chevron {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+
+.stall-detail__submit-pill {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid var(--ft-border-subtle);
+  background: var(--zine-paper-card-alt);
+  color: var(--ft-color-text);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.stall-detail__action-icon {
+  width: 15px;
+  height: 15px;
+  flex: none;
 }
 
 @media (max-width: 768px) {
   .stall-detail {
     width: calc(100% - var(--zine-page-padding-mobile) * 2);
-
-    &__hero {
-      padding: var(--app-mobile-card-padding);
-      background: var(--ft-color-surface);
-      margin-bottom: var(--ft-space-2);
-      h1 {
-        font-size: clamp(28px, 7vw, 36px);
-        line-height: 1.2;
-        overflow-wrap: anywhere;
-      }
-      p {
-        font-family: var(--ft-font-family);
-        font-size: var(--ft-font-size-md);
-      }
-    }
 
     &__list {
       grid-template-columns: 1fr;
@@ -272,20 +504,7 @@ onBeforeUnmount(() => clearMobileTitle(route.path));
   width: 100%;
   max-width: none;
   margin: 0;
-  padding: 12px 14px 24px;
-
-  .stall-detail__hero {
-    padding: 14px;
-    border-radius: 14px;
-    border: 1px solid var(--ft-border-subtle);
-    background: var(--zine-paper-card-alt);
-    margin-bottom: 12px;
-
-    h1 {
-      font-size: 20px;
-      margin: 0 0 6px;
-    }
-  }
+  padding: 12px 14px 28px;
 
   .stall-detail__list {
     grid-template-columns: 1fr;

@@ -1,4 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest';
+import { reactive } from 'vue';
 import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils';
 
 const noticeApi = vi.hoisted(() => ({
@@ -23,7 +24,12 @@ const directApi = vi.hoisted(() => ({
 vi.mock('@/api/directMessage.api.js', () => directApi);
 
 const routerPush = vi.hoisted(() => vi.fn());
-vi.mock('vue-router', () => ({ useRouter: () => ({ push: routerPush }) }));
+const routerReplace = vi.hoisted(() => vi.fn());
+const currentRoute = vi.hoisted(() => ({ query: {} }));
+vi.mock('vue-router', () => ({
+  useRoute: () => currentRoute,
+  useRouter: () => ({ push: routerPush, replace: routerReplace }),
+}));
 
 import InboxView from './InboxView.vue';
 
@@ -61,6 +67,8 @@ function buttonByText(wrapper, text) {
 beforeEach(() => {
   vi.resetAllMocks();
   routerPush.mockReset();
+  routerReplace.mockReset();
+  currentRoute.query = reactive({});
   noticeApi.fetchOwnNotices.mockResolvedValue({
     items: [],
     total: 0,
@@ -205,4 +213,31 @@ it('私信标签展示会话并跳转聊天页', async () => {
     name: 'directChat',
     params: { conversationId: 'c1' },
   });
+  expect(routerReplace).toHaveBeenCalledWith({
+    query: { tab: 'chats' },
+  });
+});
+
+it('从私信路由带 tab=chats 返回时直接停留在私信标签并加载会话', async () => {
+  currentRoute.query = reactive({ tab: 'chats' });
+  directApi.fetchConversations.mockResolvedValue({
+    items: [
+      {
+        id: 'c2',
+        other: { id: 'u3', displayName: '小蓝', avatarUrl: null },
+        lastMessage: '明天一起去明湖',
+        unreadCount: 0,
+        updatedAt: '2026-11-06T11:00:00Z',
+      },
+    ],
+    total: 1,
+    page: 1,
+    size: 20,
+  });
+  const wrapper = mountPage();
+  await flushPromises();
+  expect(directApi.fetchConversations).toHaveBeenCalledOnce();
+  expect(noticeApi.fetchOwnNotices).not.toHaveBeenCalled();
+  expect(wrapper.text()).toContain('小蓝');
+  expect(wrapper.text()).toContain('明天一起去明湖');
 });

@@ -131,11 +131,19 @@ const timeline = computed(() => {
 });
 
 function goBackToInbox() {
-  if (typeof window !== 'undefined' && window.history.state?.back) {
-    router.back();
-    return;
+  const back =
+    typeof window !== 'undefined'
+      ? String(window.history.state?.back || '')
+      : '';
+  if (back) {
+    const isInboxWithoutChats =
+      back.startsWith('/inbox') && !back.includes('tab=chats');
+    if (!isInboxWithoutChats) {
+      router.back();
+      return;
+    }
   }
-  void router.push({ name: 'inboxView' });
+  void router.push({ name: 'inboxView', query: { tab: 'chats' } });
 }
 
 function openAuthorProfile() {
@@ -315,7 +323,7 @@ async function removeConversation() {
   menuOpen.value = false;
   try {
     await hideConversation(conversationId);
-    await router.replace({ name: 'inboxView' });
+    await router.replace({ name: 'inboxView', query: { tab: 'chats' } });
   } catch (failure) {
     ElMessage.error(failure.message || '删除会话失败');
   }
@@ -409,7 +417,7 @@ onUnmounted(() => {
       <button
         type="button"
         class="chat-page__back"
-        @click="router.push({ name: 'inboxView' })"
+        @click="router.push({ name: 'inboxView', query: { tab: 'chats' } })"
       >
         <AppIcon name="arrowLeft" class="chat-page__back-icon" />
         <span>返回信箱</span>
