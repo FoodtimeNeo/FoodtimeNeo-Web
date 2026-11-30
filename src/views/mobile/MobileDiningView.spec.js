@@ -30,6 +30,7 @@ function createTestRouter() {
       { path: '/canteens/search', name: 'dishSearch', component: stub },
       { path: '/canteens/map', name: 'campusMap', component: stub },
       { path: '/recommend', name: 'smartRecommend', component: stub },
+      { path: '/quick-review', name: 'quickReview', component: stub },
     ],
   });
 }
@@ -100,6 +101,9 @@ describe('MobileDiningView 1:1 Android 食堂发现页', () => {
     expect(wrapper.find('[data-testid="mobile-dining-smart"]').exists()).toBe(
       true,
     );
+    expect(
+      wrapper.find('[data-testid="mobile-quick-review-fab"]').exists(),
+    ).toBe(true);
     expect(wrapper.text()).toContain('今日推荐');
     expect(wrapper.text()).toContain('炙知府｜炙烤五花肉');
     expect(wrapper.text()).toContain('全部食堂 (2)');

@@ -179,12 +179,13 @@ const activePage = computed(() => pages[activeIndex.value]);
 const pager = ref(null);
 const drag = ref(0);
 const dragging = ref(false);
+const settling = ref(false);
 const otherIndex = ref(-1);
 const swipeOrigin = ref(-1);
 const heldHeight = ref(0);
 const incomingTop = ref(0);
 const position = computed(() => activeIndex.value + drag.value);
-const SETTLE_MS = 240;
+const SETTLE_MS = 280;
 const FEED_FRESH_MS = 60_000;
 let settleTimer;
 let gesture;
@@ -479,11 +480,18 @@ function onPostDeleted() {
 }
 
 function selectTab(section) {
-  if (dragging.value || settleTimer) return;
+  if (dragging.value) return;
+  if (settleTimer) finishSlide();
   changeMode(section);
 }
 function toggleSearch() {
   void router.push({ name: 'dishSearch', query: { tab: 'notes' } });
+}
+
+function isFlowPage(index) {
+  return swipeOrigin.value >= 0
+    ? index === swipeOrigin.value
+    : index === activeIndex.value;
 }
 
 function startGesture(event) {
@@ -491,21 +499,48 @@ function startGesture(event) {
     cancelGesture();
     return;
   }
-  if (settleTimer) return;
+  if (settleTimer) finishSlide();
   const finger = event.touches[0];
-  gesture = { x: finger.clientX, y: finger.clientY, top: window.scrollY <= 0 };
+  const now = Date.now();
+  gesture = {
+    x: finger.clientX,
+    y: finger.clientY,
+    t0: now,
+    lastX: finger.clientX,
+    lastT: now,
+    vx: 0,
+    top: window.scrollY <= 0,
+  };
 }
 
 function moveGesture(event) {
   if (!gesture || event.touches.length !== 1) return;
   const finger = event.touches[0];
+  const now = Date.now();
   const dx = finger.clientX - gesture.x;
   const dy = finger.clientY - gesture.y;
-  if (!gesture.axis && Math.max(Math.abs(dx), Math.abs(dy)) > 10) {
-    if (Math.abs(dx) > Math.abs(dy) * 1.3) gesture.axis = 'swipe';
-    else if (gesture.top && dy > 0 && !activePage.value.loading)
+  const stepDt = now - gesture.lastT;
+  if (stepDt > 0) {
+    const instantVx = (finger.clientX - gesture.lastX) / stepDt;
+    gesture.vx = gesture.vx ? gesture.vx * 0.4 + instantVx * 0.6 : instantVx;
+    gesture.lastX = finger.clientX;
+    gesture.lastT = now;
+  }
+  const absX = Math.abs(dx);
+  const absY = Math.abs(dy);
+  if (!gesture.axis && Math.max(absX, absY) >= 6) {
+    if (absX > absY * 1.05) {
+      gesture.axis = 'swipe';
+    } else if (
+      gesture.top &&
+      dy > 0 &&
+      absY > absX &&
+      !activePage.value.loading
+    ) {
       gesture.axis = 'pull';
-    else gesture.axis = 'scroll';
+    } else if (absY > absX * 1.1) {
+      gesture.axis = 'scroll';
+    }
   }
   if (gesture.axis === 'pull') {
     if (!event.cancelable) {
@@ -513,14 +548,15 @@ function moveGesture(event) {
       return;
     }
     event.preventDefault();
-    pull.value = Math.min(66, Math.max(0, (dy - 10) * 0.55));
-  } else if (gesture.axis === 'swipe' && event.cancelable) {
-    event.preventDefault();
+    pull.value = Math.min(66, Math.max(0, (dy - 8) * 0.55));
+  } else if (gesture.axis === 'swipe') {
+    if (event.cancelable) event.preventDefault();
     if (!dragging.value) {
       const bounds = pager.value.getBoundingClientRect();
       heldHeight.value = bounds.height;
       incomingTop.value = Math.max(0, -bounds.top);
       swipeOrigin.value = activeIndex.value;
+      settling.value = false;
       dragging.value = true;
     }
     const index = activeIndex.value;
@@ -538,6 +574,7 @@ function moveGesture(event) {
 function finishSlide() {
   clearTimeout(settleTimer);
   settleTimer = undefined;
+  settling.value = false;
   otherIndex.value = -1;
   if (incomingTop.value && heldHeight.value && pager.value) {
     const top = pager.value.getBoundingClientRect().top;
@@ -550,17 +587,30 @@ function finishSlide() {
   swipeOrigin.value = -1;
 }
 
+function onPageTransitionEnd(event) {
+  if (!settling.value || event.propertyName !== 'transform') return;
+  if (event.target !== event.currentTarget) return;
+  finishSlide();
+}
+
 function settleSwipe(direction = 0) {
   if (!dragging.value) return;
   const index = activeIndex.value;
   const next = direction && tabs[index + direction];
+  const hadOffset = Math.abs(drag.value) > 0.001;
   dragging.value = false;
   if (next) {
     otherIndex.value = index;
     changeMode(next.id);
   }
   drag.value = 0;
-  settleTimer = setTimeout(finishSlide, SETTLE_MS);
+  if (!next && !hadOffset) {
+    finishSlide();
+    return;
+  }
+  settling.value = true;
+  clearTimeout(settleTimer);
+  settleTimer = setTimeout(finishSlide, SETTLE_MS + 60);
 }
 
 function cancelGesture() {
@@ -574,13 +624,22 @@ async function endGesture(event) {
   const finger = event.changedTouches[0];
   const dx = finger.clientX - gesture.x;
   const dy = finger.clientY - gesture.y;
+  const dt = Date.now() - gesture.t0;
+  const vx = gesture.vx || (dt > 0 ? dx / dt : 0);
   const axis = gesture.axis;
   gesture = undefined;
   pull.value = 0;
-  if (axis === 'swipe' && Math.abs(dx) >= 64 && Math.abs(dx) > Math.abs(dy)) {
-    settleSwipe(dx < 0 ? 1 : -1);
-  } else if (axis === 'swipe') {
-    settleSwipe();
+  if (axis === 'swipe') {
+    const width = pager.value?.clientWidth || screenWidth.value || 360;
+    const distanceThreshold = Math.min(56, Math.max(48, width * 0.18));
+    const isQuickFlick =
+      dt >= 25 && dt <= 350 && Math.abs(dx) >= 32 && Math.abs(vx) >= 0.3;
+    const isFarEnough = Math.abs(dx) >= distanceThreshold;
+    if ((isFarEnough || isQuickFlick) && Math.abs(dx) > Math.abs(dy)) {
+      settleSwipe(dx < 0 ? 1 : -1);
+    } else {
+      settleSwipe();
+    }
   } else if (axis === 'pull' && dy >= 88 && !activePage.value.loading) {
     const section = mode.value;
     refreshing.value = true;
@@ -638,7 +697,11 @@ onUnmounted(() => {
 <template>
   <div
     class="community-feed-view"
-    :class="{ 'is-sliding': dragging, 'is-mobile-app': isMobileApp }"
+    :class="{
+      'is-sliding': dragging,
+      'is-settling': settling,
+      'is-mobile-app': isMobileApp,
+    }"
     :style="{ '--slide-duration': `${SETTLE_MS}ms` }"
   >
     <div v-if="draftSummary" class="community-draft" role="status">
@@ -744,13 +807,17 @@ onUnmounted(() => {
           <section
             v-if="index === activeIndex || index === otherIndex"
             class="community-pager__page"
-            :class="{ 'is-active': index === activeIndex }"
+            :class="{
+              'is-active': index === activeIndex,
+              'is-flow': isFlowPage(index),
+            }"
             :inert="index !== activeIndex"
             :style="{
               transform: `translateX(${(index - position) * 100}%)`,
-              top: index !== swipeOrigin ? `${incomingTop}px` : undefined,
+              top: !isFlowPage(index) ? `${incomingTop}px` : undefined,
             }"
             :aria-label="tab.label"
+            @transitionend="onPageTransitionEnd"
           >
             <div v-if="!isMobileApp" class="community-feed-view__banner">
               <h1 class="community-feed-view__title">
@@ -1151,8 +1218,8 @@ onUnmounted(() => {
     width: 25%;
     justify-items: center;
     pointer-events: none;
-    transition: transform var(--slide-duration)
-      cubic-bezier(0.22, 0.61, 0.36, 1);
+    will-change: transform;
+    transition: transform var(--slide-duration) cubic-bezier(0.22, 1, 0.36, 1);
 
     &::after {
       width: 18px;
@@ -1217,20 +1284,24 @@ onUnmounted(() => {
   position: relative;
   min-height: 45dvh;
   touch-action: pan-y pinch-zoom;
+  overscroll-behavior-x: contain;
 }
 
 .community-pager {
   position: relative;
   min-height: 35dvh;
   overflow: clip;
+  overscroll-behavior-x: contain;
 
   &__page {
     position: absolute;
     inset: 0 0 auto;
-    transition: transform var(--slide-duration)
-      cubic-bezier(0.22, 0.61, 0.36, 1);
+    width: 100%;
+    will-change: transform;
+    backface-visibility: hidden;
+    transition: transform var(--slide-duration) cubic-bezier(0.22, 1, 0.36, 1);
 
-    &.is-active {
+    &.is-flow {
       position: relative;
     }
   }

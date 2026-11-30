@@ -1,5 +1,6 @@
 <script setup>
 import { nextTick, ref, useId } from 'vue';
+import AppIcon from '@/components/base/AppIcon.vue';
 
 defineProps({
   modelValue: { type: String, default: '' },
@@ -8,6 +9,7 @@ defineProps({
   count: { type: Number, required: true },
   total: { type: Number, required: true },
   unit: { type: String, required: true },
+  compact: { type: Boolean, default: false },
 });
 const emit = defineEmits(['update:modelValue']);
 const input = ref(null);
@@ -20,9 +22,10 @@ async function clear() {
 </script>
 
 <template>
-  <div class="catalog-search">
-    <label :for="id">{{ label }}</label>
+  <div class="catalog-search" :class="{ 'is-compact': compact }">
+    <label :for="id" :class="{ 'sr-only': compact }">{{ label }}</label>
     <div class="catalog-search__field">
+      <AppIcon name="search" class="catalog-search__icon" />
       <input
         :id="id"
         ref="input"
@@ -38,6 +41,7 @@ async function clear() {
       <button
         v-if="modelValue"
         type="button"
+        class="catalog-search__clear"
         aria-label="清除搜索关键词"
         @click="clear"
       >
@@ -54,42 +58,91 @@ async function clear() {
 <style scoped lang="scss">
 .catalog-search {
   display: grid;
-  gap: var(--ft-space-1);
-  margin: var(--ft-space-3) 0;
+  gap: 8px;
+  margin: 16px 0 12px;
   max-width: 640px;
+
+  &.is-compact {
+    margin: 0;
+    max-width: none;
+    gap: 6px;
+  }
 
   label {
     font-weight: 700;
+    font-size: 14px;
   }
+
   &__field {
     display: flex;
-    gap: var(--ft-space-1);
+    align-items: center;
+    gap: 8px;
+    min-height: 42px;
+    padding: 0 12px;
+    border: 1px solid var(--ft-border-subtle);
+    border-radius: 999px;
+    background: var(--zine-paper-card-alt);
+    transition: border-color var(--ft-transition-fast);
+
+    &:focus-within {
+      border-color: var(--ft-color-primary);
+    }
   }
+
+  &__icon {
+    width: 16px;
+    height: 16px;
+    color: var(--ft-color-text-muted);
+    flex: none;
+  }
+
   input {
     width: 100%;
     min-width: 0;
-    min-height: 48px;
-    padding: 10px 14px;
-    border: 1px solid var(--ft-color-secondary);
-    border-radius: 0;
-    background: var(--zine-paper-card);
+    min-height: 38px;
+    padding: 6px 0;
+    border: 0;
+    background: transparent;
     color: var(--ft-color-text);
     font: inherit;
+    font-size: 14px;
+    outline: none;
   }
-  button {
+
+  &__clear {
     flex-shrink: 0;
-    min-height: 48px;
-    padding: 8px 16px;
-    border: 1px solid var(--ft-color-secondary);
-    background: var(--zine-paper-card);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 28px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--zine-stamp-red-soft);
     color: var(--ft-color-primary);
     font: inherit;
+    font-size: 12px;
+    font-weight: 700;
     cursor: pointer;
   }
+
   p {
     margin: 0;
+    padding: 0 4px;
     color: var(--ft-color-text-muted);
-    font-size: var(--ft-font-size-sm);
+    font-size: 12px;
   }
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 </style>

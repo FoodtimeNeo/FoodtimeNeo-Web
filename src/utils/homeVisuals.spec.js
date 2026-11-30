@@ -21,30 +21,28 @@ describe('homeVisuals utility', () => {
     expect(DEFAULT_DISH_IMAGES).toContain(fallback1);
   });
 
-  it('针对明湖2楼、3楼进行差异化外景/内景图替换', () => {
-    const canteen2 = {
-      name: '明湖餐厅2楼',
-      coverImageUrl: '/same/minghu.jpg',
-    };
-    const canteen3 = {
+  it('优先展示后端真实食堂封面，无封面时按对应建筑回退且不串图', () => {
+    const withRemote = {
       name: '明湖餐厅3楼',
-      coverImageUrl: '/same/minghu.jpg',
+      coverImageUrl: '/api/v1/media/minghu-3f',
     };
-    const canteenOther = {
-      name: '某新食堂',
-      coverImageUrl: '/other/pic.jpg',
-    };
+    expect(getCanteenCoverImage(withRemote)).toBe('/api/v1/media/minghu-3f');
 
-    expect(getCanteenCoverImage(canteen2)).toBe(
-      CANTEEN_IMAGE_OVERRIDES['明湖餐厅2楼'],
-    );
-    expect(getCanteenCoverImage(canteen3)).toBe(
-      CANTEEN_IMAGE_OVERRIDES['明湖餐厅3楼'],
-    );
-    expect(getCanteenCoverImage(canteen2)).not.toBe(
-      getCanteenCoverImage(canteen3),
-    );
-    expect(getCanteenCoverImage(canteenOther)).toBe('/other/pic.jpg');
+    const minghu1 = getCanteenCoverImage({ name: '明湖餐厅1楼' });
+    const minghu2 = getCanteenCoverImage({ name: '明湖餐厅2楼' });
+    const minghu3 = getCanteenCoverImage({ name: '明湖餐厅3楼' });
+    const xuehuo1 = getCanteenCoverImage({ name: '学活一楼' });
+    const xuesi = getCanteenCoverImage({ name: '学四食堂' });
+    const liuyuan = getCanteenCoverImage({ name: '留园食堂' });
+    const dongqu = getCanteenCoverImage({ name: '东区学生餐厅' });
+    const xueyuan = getCanteenCoverImage({ name: '学苑餐厅' });
+
+    expect(minghu1).toBe(CANTEEN_IMAGE_OVERRIDES['明湖餐厅1楼']);
+    expect(minghu2).toBe(minghu1);
+    expect(minghu3).toBe(minghu1);
+    expect(
+      new Set([minghu1, xuehuo1, xuesi, liuyuan, dongqu, xueyuan]).size,
+    ).toBe(6);
   });
 
   it('返回合理菜品展示价格', () => {

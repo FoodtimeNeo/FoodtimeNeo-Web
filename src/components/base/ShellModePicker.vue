@@ -4,7 +4,7 @@ import { useAppShell } from '@/composables/useAppShell.js';
 import AppIcon from '@/components/base/AppIcon.vue';
 
 const OPTIONS = [
-  { value: 'auto', label: '自动（手机用 App 壳）' },
+  { value: 'auto', label: '自动' },
   { value: 'mobile', label: '移动 App 版' },
   { value: 'desktop', label: '桌面网页版' },
 ];
@@ -13,7 +13,7 @@ const { shellPreference, setShellPreference } = useAppShell();
 const currentLabel = computed(
   () =>
     OPTIONS.find((item) => item.value === shellPreference.value)?.label ||
-    '自动（手机用 App 壳）',
+    '自动',
 );
 </script>
 
@@ -62,8 +62,8 @@ const currentLabel = computed(
   transition: border-color var(--ft-transition-fast);
 }
 
-.shell-mode-picker__select-wrap:focus-within {
-  outline: 2px dashed var(--ft-color-primary);
+.shell-mode-picker__select-wrap:has(:focus-visible) {
+  outline: 2px solid var(--ft-color-primary);
   outline-offset: 2px;
 }
 
