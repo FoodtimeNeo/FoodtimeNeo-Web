@@ -256,13 +256,13 @@ onUnmounted(() => {
           <!-- 拍立得 1：明湖招牌拌饭 -->
           <div class="hero-polaroid hero-polaroid--top">
             <img
-              src="@/assets/images/decoration/纸胶带02.png"
+              src="@/assets/images/decoration/纸胶带02.webp"
               alt=""
               class="hero-tape-top"
               aria-hidden="true"
             />
             <img
-              src="@/assets/images/dishs/番茄肥牛饭.jpg"
+              src="@/assets/images/dishs/番茄肥牛饭.webp"
               alt="明湖招牌拌饭"
               class="hero-polaroid-photo"
             />
@@ -278,13 +278,13 @@ onUnmounted(() => {
               aria-hidden="true"
             />
             <img
-              src="@/assets/images/dishs/红烧牛肉面.jpg"
+              src="@/assets/images/dishs/红烧牛肉面.webp"
               alt="东区热干面"
               class="hero-polaroid-photo"
             />
             <span class="hero-polaroid-caption handwrite">东区热干面</span>
             <img
-              src="@/assets/images/decoration/方形印章“推荐”.png"
+              src="@/assets/images/decoration/方形印章“推荐”.webp"
               alt=""
               class="hero-stamp-corner"
               aria-hidden="true"

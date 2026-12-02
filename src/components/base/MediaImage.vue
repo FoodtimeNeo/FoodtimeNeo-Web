@@ -2,12 +2,17 @@
 import { ref, onMounted, onBeforeUnmount } from 'vue';
 import foodBowl from '@/assets/food/bowl.svg';
 import { mediaVariant } from '@/utils/mediaUrl.js';
+import { MEDIA_POLICY } from '@/utils/mediaPolicy.js';
 import { useMediaSource } from '@/composables/useMediaSource.js';
 const props = defineProps({
   src: { type: String, default: '' },
   alt: { type: String, default: '' },
   empty: { type: String, default: '暂未上传图片' },
-  size: { type: String, default: 'thumb' },
+  size: {
+    type: String,
+    default: MEDIA_POLICY.variants.defaultVariant,
+    validator: (value) => MEDIA_POLICY.variants.allowed.includes(value),
+  },
   eager: { type: Boolean, default: false },
   fit: { type: String, default: 'cover' },
   compact: { type: Boolean, default: false },

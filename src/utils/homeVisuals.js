@@ -1,22 +1,22 @@
 import dishBaozai from '@/assets/images/dishs/煲仔饭.webp';
-import dishFeiniu from '@/assets/images/dishs/番茄肥牛饭.jpg';
-import dishNiuroumianXueyuan from '@/assets/images/dishs/红烧牛肉面-学苑.png';
-import dishNiuroumian from '@/assets/images/dishs/红烧牛肉面.jpg';
-import dishMixian from '@/assets/images/dishs/酸汤米线.png';
-import dishJitui from '@/assets/images/dishs/黑胶鸡腿饭.png';
+import dishFeiniu from '@/assets/images/dishs/番茄肥牛饭.webp';
+import dishNiuroumianXueyuan from '@/assets/images/dishs/红烧牛肉面-学苑.webp';
+import dishNiuroumian from '@/assets/images/dishs/红烧牛肉面.webp';
+import dishMixian from '@/assets/images/dishs/酸汤米线.webp';
+import dishJitui from '@/assets/images/dishs/黑胶鸡腿饭.webp';
 
-import sketchFood1 from '@/assets/images/decoration/手绘美食01.png';
-import sketchFood2 from '@/assets/images/decoration/手绘美食02.png';
-import sketchFood3 from '@/assets/images/decoration/手绘美食03.png';
-import sketchFood4 from '@/assets/images/decoration/手绘美食04.png';
-import sketchFood5 from '@/assets/images/decoration/手绘美食05.png';
+import sketchFood1 from '@/assets/images/decoration/手绘美食01.webp';
+import sketchFood2 from '@/assets/images/decoration/手绘美食02.webp';
+import sketchFood3 from '@/assets/images/decoration/手绘美食03.webp';
+import sketchFood4 from '@/assets/images/decoration/手绘美食04.webp';
+import sketchFood5 from '@/assets/images/decoration/手绘美食05.webp';
 
-import canteen2 from '@/assets/images/canteen/食堂2.png';
-import canteen3 from '@/assets/images/canteen/食堂3.png';
-import canteen4 from '@/assets/images/canteen/食堂4.png';
-import canteen5 from '@/assets/images/canteen/食堂5.png';
-import canteen6 from '@/assets/images/canteen/食堂6.png';
-import canteenXueyuan from '@/assets/images/canteen/学苑食堂.png';
+import canteen2 from '@/assets/images/canteen/食堂2.webp';
+import canteen3 from '@/assets/images/canteen/食堂3.webp';
+import canteen4 from '@/assets/images/canteen/食堂4.webp';
+import canteen5 from '@/assets/images/canteen/食堂5.webp';
+import canteen6 from '@/assets/images/canteen/食堂6.webp';
+import canteenXueyuan from '@/assets/images/canteen/学苑食堂.webp';
 import stall01 from '@/assets/images/stalls/档口01.webp';
 
 /**
