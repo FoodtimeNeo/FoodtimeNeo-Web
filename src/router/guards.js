@@ -59,6 +59,7 @@ export function resolveNavigation(to, auth) {
 export function installGuards(router) {
   router.beforeEach(async (to) => {
     const auth = useAuthStore();
+    if (to.name === 'landing' && !auth.initialized) return true;
     if (!auth.initialized) {
       await auth.refresh();
     } else if (
@@ -80,7 +81,20 @@ export function installGuards(router) {
     });
   });
 
-  router.afterEach((to) => {
+  router.afterEach((to, _from, failure) => {
+    if (failure) return;
     document.title = resolveDocumentTitle(to);
+    const auth = useAuthStore();
+    if (to.name !== 'landing' || auth.initialized) return;
+    void auth
+      .refresh()
+      .then(() => {
+        if (auth.isRestricted && router.currentRoute.value.name === 'landing') {
+          return router.replace({ name: 'appealOnly' });
+        }
+      })
+      .catch(() => {
+        // This page has no private data. Navigation into the app still verifies the session.
+      });
   });
 }

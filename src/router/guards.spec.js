@@ -1,6 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { createPinia } from 'pinia';
+import { createMemoryHistory, createRouter } from 'vue-router';
+import { describe, expect, it, vi } from 'vitest';
+import { useAuthStore } from '@/store/useAuthStore.js';
 import {
   APP_TITLE,
+  installGuards,
   resolveDocumentTitle,
   resolveNavigation,
 } from './guards.js';
@@ -103,6 +107,70 @@ describe('resolveDocumentTitle', () => {
 
   it('无标题时回退到应用名', () => {
     expect(resolveDocumentTitle({ meta: {} })).toBe(APP_TITLE);
+  });
+});
+
+describe('installGuards', () => {
+  function setup() {
+    const pinia = createPinia();
+    const auth = useAuthStore(pinia);
+    const component = { render: () => null };
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { name: 'landing', path: '/landing', component },
+        { name: 'login', path: '/login', component },
+        { name: 'appealOnly', path: '/appeal', component },
+        { name: 'home', path: '/', component, meta: { requiresAuth: true } },
+      ],
+    });
+    installGuards(router);
+    return { auth, router };
+  }
+
+  it('公开宣发页先打开，进入受保护首页仍等待会话结果', async () => {
+    const { auth, router } = setup();
+    let complete;
+    const session = new Promise((resolve) => {
+      complete = () => {
+        auth.initialized = true;
+        resolve(null);
+      };
+    });
+    const refresh = vi.spyOn(auth, 'refresh').mockReturnValue(session);
+
+    await router.push('/landing');
+    expect(router.currentRoute.value.name).toBe('landing');
+    expect(refresh).toHaveBeenCalledOnce();
+
+    const navigate = router.push('/');
+    await vi.waitFor(() => expect(refresh).toHaveBeenCalledTimes(2));
+    expect(router.currentRoute.value.name).toBe('landing');
+    complete();
+    await navigate;
+    expect(router.currentRoute.value.name).toBe('login');
+    expect(router.currentRoute.value.query.redirect).toBe('/');
+  });
+
+  it('后台识别到受限会话后仍进入申诉页', async () => {
+    const { auth, router } = setup();
+    const user = { id: 'restricted', role: 'user', sessionMode: 'appeal_only' };
+    let complete;
+    vi.spyOn(auth, 'refresh').mockReturnValue(
+      new Promise((resolve) => {
+        complete = () => {
+          auth.setSession({ user });
+          resolve(auth.user);
+        };
+      }),
+    );
+
+    await router.push('/landing');
+    expect(router.currentRoute.value.name).toBe('landing');
+    complete();
+    await vi.waitFor(() =>
+      expect(router.currentRoute.value.name).toBe('appealOnly'),
+    );
   });
 });
 

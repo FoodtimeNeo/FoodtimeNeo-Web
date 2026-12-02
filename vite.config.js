@@ -1,4 +1,6 @@
 import { execSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
 import { fileURLToPath, URL } from 'node:url';
@@ -47,6 +49,31 @@ function versionAsset(id) {
   };
 }
 
+/** Keep the first paint in sync with the saved theme, using the immutable asset cache. */
+function productionAppearance() {
+  return {
+    name: 'foodtime-production-appearance',
+    apply: 'build',
+    generateBundle: {
+      order: 'post',
+      handler(_options, bundle) {
+        const html = bundle['index.html'];
+        const entry = 'src="/appearance-init.js"';
+        if (html?.type !== 'asset' || !String(html.source).includes(entry)) {
+          throw new Error('Appearance script is missing from the HTML entry');
+        }
+        const source = readFileSync(
+          new URL('./public/appearance-init.js', import.meta.url),
+        );
+        const hash = createHash('sha256').update(source).digest('hex');
+        const fileName = `assets/appearance-init-${hash.slice(0, 16)}.js`;
+        this.emitFile({ type: 'asset', fileName, source });
+        html.source = String(html.source).replace(entry, `src="/${fileName}"`);
+      },
+    },
+  };
+}
+
 function createProxyAgent(target) {
   const isHttps = target.startsWith('https:');
   const AgentClass = isHttps ? https.Agent : http.Agent;
@@ -68,7 +95,12 @@ export default defineConfig(({ mode }) => {
   const buildId = currentBuildId();
   return {
     define: { 'import.meta.env.VITE_BUILD_ID': JSON.stringify(buildId) },
-    plugins: [vue(), productionCsp(), versionAsset(buildId)],
+    plugins: [
+      vue(),
+      productionCsp(),
+      productionAppearance(),
+      versionAsset(buildId),
+    ],
     resolve: {
       alias: {
         '@': fileURLToPath(new URL('./src', import.meta.url)),
