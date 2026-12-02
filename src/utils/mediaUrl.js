@@ -1,3 +1,5 @@
+import { MEDIA_POLICY } from './mediaPolicy.js';
+
 // 服务端存储引用只经同站媒体接口读取；旧HTTPS地址使用匿名图片请求。
 export function safeMediaUrl(value, origin = window.location.origin) {
   if (typeof value !== 'string' || !value || value.startsWith('//')) return '';
@@ -10,7 +12,7 @@ export function safeMediaUrl(value, origin = window.location.origin) {
         entries.length === 0 ||
         (entries.length === 1 &&
           entries[0][0] === 'size' &&
-          ['thumb', 'full'].includes(entries[0][1]));
+          MEDIA_POLICY.variants.allowed.includes(entries[0][1]));
       return /^\/api\/v1\/media\/[0-9a-f-]{36}$/i.test(url.pathname) &&
         validSize &&
         !url.hash
@@ -22,10 +24,17 @@ export function safeMediaUrl(value, origin = window.location.origin) {
     return '';
   }
 }
-export function mediaVariant(value, size = 'thumb') {
+export function mediaVariant(
+  value,
+  size = MEDIA_POLICY.variants.defaultVariant,
+) {
   const safe = safeMediaUrl(value);
   if (!safe.startsWith('/api/v1/media/')) return safe;
-  return safe.split('?')[0] + '?size=' + (size === 'full' ? 'full' : 'thumb');
+  const resolved =
+    size === MEDIA_POLICY.variants.fullVariant
+      ? MEDIA_POLICY.variants.fullVariant
+      : MEDIA_POLICY.variants.defaultVariant;
+  return `${safe.split('?')[0]}?size=${resolved}`;
 }
 export function formatPrice(value) {
   if (value === null || value === undefined || value === '')

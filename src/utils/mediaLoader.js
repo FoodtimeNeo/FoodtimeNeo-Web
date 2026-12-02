@@ -1,5 +1,6 @@
 import { ref } from 'vue';
 import { safeMediaUrl } from './mediaUrl.js';
+import { MEDIA_POLICY } from './mediaPolicy.js';
 import { isCatalogMedia, fetchCatalogImage } from './publicCatalogCache.js';
 
 // Only live display references are retained here; persistent bytes belong to HTTP caching.
@@ -9,11 +10,11 @@ const pending = new Map();
 const displayCache = new Map();
 // 未进入展示缓存的临时 blob URL（no-store 或超单图上限）按引用计数回收。
 const ephemeralUrls = new Map();
-const DISPLAY_TTL = 5 * 60 * 1000;
+const DISPLAY_TTL = MEDIA_POLICY.displayCache.ttlMs;
 // 条数 + 字节双重上限：缩略图很小，但灯箱/画廊的 full 图最大 10MB。
-const DISPLAY_MAX = 64;
-const DISPLAY_MAX_BYTES = 32 * 1024 * 1024;
-const DISPLAY_SINGLE_MAX = 8 * 1024 * 1024;
+const DISPLAY_MAX = MEDIA_POLICY.displayCache.maxEntries;
+const DISPLAY_MAX_BYTES = MEDIA_POLICY.displayCache.maxBytes;
+const DISPLAY_SINGLE_MAX = MEDIA_POLICY.displayCache.singleMaxBytes;
 let displayBytes = 0;
 let revalidating = new Set();
 let unauthorized = () => {};
