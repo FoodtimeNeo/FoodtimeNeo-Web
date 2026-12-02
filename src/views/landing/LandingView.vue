@@ -8,10 +8,10 @@ import IosInstallSteps from '@/components/common/IosInstallSteps.vue';
 import { isIosDevice, isStandaloneMode } from '@/utils/iosPwa.js';
 
 // 引入放大左上角 70% 的专属高清底图与合成真实截图的手机 Mockup
-import bgTopLeft70 from '@/assets/images/decoration02/bg-topleft-70.jpg';
-import mockupRealPhone from '@/assets/images/decoration02/mockup-real-phone.png';
-import androidApkSticker from '@/assets/images/decoration02/extras-original-assets/standalone-android-apk-sticker.png';
-import redStamp from '@/assets/images/decoration02/extras-original-assets/standalone-red-stamp.png';
+import bgTopLeft70 from '@/assets/images/decoration02/bg-topleft-70.webp';
+import mockupRealPhone from '@/assets/images/decoration02/mockup-real-phone.webp';
+import androidApkSticker from '@/assets/images/decoration02/extras-original-assets/standalone-android-apk-sticker.webp';
+import redStamp from '@/assets/images/decoration02/extras-original-assets/standalone-red-stamp.webp';
 import paperClipImg from '@/assets/images/decoration/回形针.png';
 
 import {

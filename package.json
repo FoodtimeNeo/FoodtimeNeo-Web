@@ -1,7 +1,7 @@
 {
   "name": "foodtimeneo-web",
   "private": true,
-  "version": "2.2.1",
+  "version": "2.2.2",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -11,6 +11,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test:unit": "vitest run",
+    "media:check": "node scripts/media/check-media-policy.js",
+    "media:optimize": "python scripts/media/optimize-assets.py",
     "check": "npm run lint && npm run format:check && npm run test:unit && npm run build",
     "feature": "node scripts/git/start-feature.js"
   },

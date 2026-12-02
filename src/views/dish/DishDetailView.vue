@@ -366,7 +366,7 @@ onBeforeUnmount(() => clearMobileTitle(route.path));
         <!-- 0条评价时：具有手账温情与号召力的空状态卡片，消除底部突兀留白 -->
         <div v-else-if="!reviews.length" class="dish-reviews__empty-card">
           <img
-            src="@/assets/images/decoration/手绘美食01.png"
+            src="@/assets/images/decoration/手绘美食01.webp"
             alt=""
             class="dish-reviews__empty-sketch"
             aria-hidden="true"

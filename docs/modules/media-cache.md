@@ -13,3 +13,11 @@
 图片字节交给浏览器HTTP缓存管理；应用只持有当前展示的Blob URL和在途请求。新展示先校验私有媒体，服务端明确返回公开不可变策略后允许新鲜缓存直接复用。退出、切号、页面恢复和路由切换释放旧引用、取消旧请求；no-store预览不跨展示复用。缓存清理不会清除信箱水位或登录凭据。
 
 `/sw.js`保留为迁移入口，激活后清除旧的`foodtime-media-*`CacheStorage，不再拦截媒体。同站媒体请求前通过消息确认新Worker策略，控制器更换后重新确认，避免升级瞬间仍从旧Cache-First Worker读出图片。浏览器原生HTTP缓存的容量与回收由浏览器决定。
+
+## 统一媒体与静态图片治理
+
+前端所有图片变体、缓存预算与静态资源红线统一收口在 `src/utils/mediaPolicy.js`，由构建门禁（`scripts/media/check-media-policy.js`）和单元测试（`scripts/media/check-media-policy.spec.js`）在每次 `npm run check` / `npm run build` / GitHub Actions CI 中自动强制校验：
+
+- **动态媒体缩略图优先**：`MediaImage` 与 `mediaVariant()` 默认强制请求 480px 缩略图（`?size=thumb`）；仅 `MEDIA_POLICY.variants.fullVariantAllowedFiles` 登记的灯箱/图册/审核预览组件允许请求原图（`?size=full`），其他列表与卡片一旦绕过缩略图将在单元测试和构建阶段直接失败。
+- **静态位图体积红线**：打包产物 `dist/assets/` 中单张非豁免位图不得超过 **256 KB**，非豁免位图合计不得超过 **3.5 MB**（需高倍率缩放的校园手绘地图 `campus-map-*` 走独立白名单上限 **3.2 MB**）。
+- **新增图片标准流程**：往 `src/assets/images/` 放入新素材后，运行 `npm run media:optimize`（自动按目录分档缩放、校正 EXIF 方向、保留透明通道转 WebP 并同步引用），再执行 `npm run media:check` 或 `npm run check` 校验通过后提交。
