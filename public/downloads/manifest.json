@@ -1,33 +1,33 @@
 {
-  "versionCode": 40,
-  "versionName": "2.2.0",
+  "versionCode": 41,
+  "versionName": "2.2.1",
   "channel": "stable",
   "prerelease": false,
-  "sourceCommit": "a945ae9da3283715e2d74f894c24e95a1302e47b",
+  "sourceCommit": "a41bf65b1e6144f303a73c60e7452f119edd526f",
   "sourceRef": "refs/heads/main",
   "apk": {
     "url": "https://bjtufoodtime.top/downloads/FoodtimeNeo-Android.apk",
-    "sha256": "8886a9041177556fada4f8a8803b940e74a450fdcbe2895987d0b333380cb508",
-    "size": 26243199
+    "sha256": "9b4d8fd937bf6b441103a937a75fccc6615f78e376871b1281c9bb790586ab13",
+    "size": 26244307
   },
   "patches": [
     {
+      "baseVersionCode": 40,
+      "url": "https://bjtufoodtime.top/downloads/app-release-40-41.patch",
+      "sha256": "6083aa350c43e851f1eb54abdfe117bc239229810442f4bb8661ec138c6b307c",
+      "size": 2207146
+    },
+    {
       "baseVersionCode": 39,
-      "url": "https://bjtufoodtime.top/downloads/app-release-39-40.patch",
-      "sha256": "8901bda8678cba0cbc0f4cf3f3f95bf312a71ac92456fc1b9db4ae15ce2402e2",
-      "size": 2212058
+      "url": "https://bjtufoodtime.top/downloads/app-release-39-41.patch",
+      "sha256": "7d8fd843ac4aead3bce182f68ccccec6f7b28afec5392741ea8c70c8a76b50dc",
+      "size": 2214326
     },
     {
       "baseVersionCode": 38,
-      "url": "https://bjtufoodtime.top/downloads/app-release-38-40.patch",
-      "sha256": "6b4966fe250a6993e06cb4043195611600d339feb9ce4e7ab38f1ac23fe6063b",
-      "size": 2215566
-    },
-    {
-      "baseVersionCode": 37,
-      "url": "https://bjtufoodtime.top/downloads/app-release-37-40.patch",
-      "sha256": "6dfa01e397c29cfc8601c4a70f5609e0176ac6a45ce9a769956df64714c64c5b",
-      "size": 2216389
+      "url": "https://bjtufoodtime.top/downloads/app-release-38-41.patch",
+      "sha256": "f92e5e0043ba63b2f75b45bf56ac00282a8a68c77375c75e7d9cafa7fc9bdb9a",
+      "size": 2215961
     }
   ]
 }
