@@ -58,9 +58,17 @@ function productionAppearance() {
       order: 'post',
       handler(_options, bundle) {
         const html = bundle['index.html'];
-        const entry = 'src="/appearance-init.js"';
-        if (html?.type !== 'asset' || !String(html.source).includes(entry)) {
+        const initialTheme = '<script src="/appearance-init.js"></script>';
+        const markup = html?.type === 'asset' ? String(html.source) : '';
+        if (!markup.includes(initialTheme)) {
           throw new Error('Appearance script is missing from the HTML entry');
+        }
+        const moduleScript =
+          /^[ \t]*(<script type="module" crossorigin src="\/assets\/[^"\r\n]+\.js"><\/script>)\r?\n/m.exec(
+            markup,
+          );
+        if (!moduleScript) {
+          throw new Error('Application module is missing from the HTML entry');
         }
         const source = readFileSync(
           new URL('./public/appearance-init.js', import.meta.url),
@@ -68,7 +76,13 @@ function productionAppearance() {
         const hash = createHash('sha256').update(source).digest('hex');
         const fileName = `assets/appearance-init-${hash.slice(0, 16)}.js`;
         this.emitFile({ type: 'asset', fileName, source });
-        html.source = String(html.source).replace(entry, `src="/${fileName}"`);
+        // The module can download before the theme script finishes. It still runs after parsing.
+        html.source = markup
+          .replace(moduleScript[0], '')
+          .replace(
+            initialTheme,
+            `${moduleScript[1]}\n    <script src="/${fileName}"></script>`,
+          );
       },
     },
   };
