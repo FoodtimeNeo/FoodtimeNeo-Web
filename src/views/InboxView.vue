@@ -1,6 +1,8 @@
 <script setup>
-import { inject, ref, watch } from 'vue';
+import { computed, inject, ref, watch } from 'vue';
+import { getActivePinia } from 'pinia';
 import { useRoute, useRouter } from 'vue-router';
+import { useInboxStore } from '@/store/useInboxStore.js';
 import { usePagedData } from '@/composables/usePagedData.js';
 import { useAsyncData } from '@/composables/useAsyncData.js';
 import { fetchOwnNotices } from '@/api/notice.api.js';
@@ -39,6 +41,7 @@ function normalizeTab(raw) {
 }
 
 const refreshInbox = inject('refreshInbox', () => {});
+const inbox = getActivePinia() ? useInboxStore() : null;
 const route = useRoute();
 const router = useRouter();
 const { isMobileApp } = useAppShell();
@@ -48,6 +51,38 @@ const tab = ref(normalizeTab(route?.query?.tab));
 const notices = usePagedData(fetchOwnNotices, {
   immediate: tab.value === 'notices',
 });
+const visibleNotices = computed(() => {
+  const recalledSet = new Set(inbox?.recalledNoticeIds || []);
+  return notices.items.value.filter(
+    (item) => !item.recalledAt && !recalledSet.has(item.id),
+  );
+});
+function isExpiredNotice(row) {
+  if (!row?.displayEndsAt) return false;
+  const endMs = Date.parse(row.displayEndsAt);
+  return Number.isFinite(endMs) && Date.now() >= endMs;
+}
+if (inbox) {
+  watch(
+    () => inbox.noticeTick,
+    () => {
+      if (tab.value === 'notices' && notices.hasLoaded.value) {
+        void notices.load();
+      }
+    },
+  );
+  watch(
+    () => inbox.directMessageTick,
+    () => {
+      if (tab.value === 'chats' && conversations.hasLoaded.value) {
+        void conversations.load();
+      }
+      if (conversationUnread.hasLoaded.value) {
+        void conversationUnread.load();
+      }
+    },
+  );
+}
 const messages = usePagedData(fetchOwnMessages, {
   immediate: tab.value === 'messages',
 });
@@ -298,13 +333,13 @@ async function openMessage(row) {
         @retry="notices.load"
       />
       <EmptyState
-        v-else-if="!notices.items.value.length"
+        v-else-if="!visibleNotices.length"
         title="暂无公告"
         description="有新的全员公告时会显示在这里。"
       />
       <div v-else class="inbox-page__notice-list">
         <article
-          v-for="row in notices.items.value"
+          v-for="row in visibleNotices"
           :key="row.id"
           class="inbox-page__notice-card"
           role="button"
@@ -318,6 +353,9 @@ async function openMessage(row) {
               <AppIcon name="bell" />
             </span>
             <h2>{{ noticeHeading(row.content) || '系统公告' }}</h2>
+            <span v-if="isExpiredNotice(row)" class="inbox-page__notice-expired"
+              >已过期</span
+            >
             <AppIcon name="chevronRight" class="inbox-page__notice-chevron" />
           </div>
           <p
@@ -477,7 +515,7 @@ async function openMessage(row) {
           <span class="inbox-page__chat-body">
             <span class="inbox-page__chat-top">
               <strong>{{ row.other.displayName }}</strong>
-              <time>{{ formatTime(row.updatedAt) }}</time>
+              <time>{{ formatTime(row.lastMessageAt || row.updatedAt) }}</time>
             </span>
             <span class="inbox-page__chat-bottom">
               <span class="inbox-page__chat-last">
@@ -697,6 +735,17 @@ async function openMessage(row) {
   width: 16px;
   height: 16px;
   color: var(--ft-color-text-muted);
+}
+
+.inbox-page__notice-expired {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--zine-paper-card-alt);
+  border: 1px solid var(--ft-border-subtle);
+  color: var(--ft-color-text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 .inbox-page__notice-excerpt {

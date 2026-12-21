@@ -16,7 +16,12 @@ import PaginationControls from '@/components/base/PaginationControls.vue';
 const state = usePagedData(fetchReports);
 const reviewing = ref('');
 const reviewError = ref('');
-const labels = { post: '食记', comment: '评论', message: '私信' };
+const labels = {
+  post: '食记',
+  comment: '评论',
+  message: '私信',
+  user: '用户',
+};
 const drafts = reactive({});
 const {
   items: decided,

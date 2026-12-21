@@ -22,6 +22,7 @@ vi.mock('@/utils/postDraft.js', () => ({
   saveDraft: mocks.save,
   loadDraft: mocks.load,
   deleteDraft: mocks.remove,
+  hasPollDraft: () => false,
   isBlankDraft: () => false,
 }));
 vi.mock('element-plus', async (original) => ({
@@ -170,5 +171,65 @@ describe('author post editing', () => {
     expect(mocks.edit.mock.calls[1][1].images).toEqual([]);
     expect(mocks.edit.mock.calls[1][1]).not.toHaveProperty('repostOfId');
     wrapper.unmount();
+  });
+
+  it('allows updating poll before approval without images, and locks poll after approval', async () => {
+    mocks.edit.mockResolvedValue({ changed: true });
+    const pendingWrapper = editor({
+      ...post(),
+      status: 'pending',
+      pollLocked: false,
+      images: [],
+      poll: {
+        id: 'poll-1',
+        question: '旧主题',
+        options: [
+          { id: 'o1', label: 'A', sortOrder: 0 },
+          { id: 'o2', label: 'B', sortOrder: 1 },
+        ],
+      },
+    });
+
+    await pendingWrapper.find('.composer-tool-btn--poll').trigger('click');
+    await pendingWrapper
+      .find('input[aria-label="投票主题"]')
+      .setValue('新主题');
+    await pendingWrapper.find('input[aria-label="选项2"]').setValue('B2');
+    await pendingWrapper
+      .find('.poll-composer-card__btn--done')
+      .trigger('click');
+    await submit(pendingWrapper);
+
+    expect(mocks.edit.mock.calls[0][1].poll).toEqual({
+      question: '新主题',
+      options: ['A', 'B2'],
+    });
+    expect(mocks.edit.mock.calls[0][1].images).toEqual([]);
+    pendingWrapper.unmount();
+
+    const lockedWrapper = editor({
+      ...post(),
+      status: 'approved',
+      pollLocked: true,
+      images: [],
+      poll: {
+        id: 'poll-1',
+        question: '已锁定主题',
+        options: [
+          { id: 'o1', label: 'A', sortOrder: 0 },
+          { id: 'o2', label: 'B', sortOrder: 1 },
+        ],
+      },
+    });
+    expect(lockedWrapper.find('.composer-tool-btn--poll').text()).toContain(
+      '投票已锁定',
+    );
+    expect(
+      lockedWrapper.find('.composer-tool-btn--poll').attributes('disabled'),
+    ).toBeDefined();
+    expect(lockedWrapper.find('.poll-summary-card__locked').exists()).toBe(
+      true,
+    );
+    lockedWrapper.unmount();
   });
 });

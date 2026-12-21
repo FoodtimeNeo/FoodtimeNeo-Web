@@ -9,6 +9,7 @@ import {
 } from 'vue';
 import CommunityPhotoSlide from './CommunityPhotoSlide.vue';
 import AppIcon from '@/components/base/AppIcon.vue';
+import LoadingState from '@/components/base/LoadingState.vue';
 import { useImageCarousel } from '@/composables/useImageCarousel.js';
 import {
   easeOutCubic,
@@ -338,9 +339,12 @@ onBeforeUnmount(() => {
       <div
         v-if="!activeState.showOriginal && !activeState.previewSource"
         class="photo-dialog__loading"
-        role="status"
       >
-        {{ activeState.previewLoading ? '图片加载中…' : '' }}
+        <LoadingState
+          v-if="activeState.previewLoading"
+          variant="inline"
+          message="图片加载中…"
+        />
       </div>
       <button
         v-if="activeState.previewFailed && !activeState.showOriginal"

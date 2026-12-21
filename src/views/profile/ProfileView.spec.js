@@ -3,11 +3,18 @@ import { mount, flushPromises, RouterLinkStub } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import ProfileView from './ProfileView.vue';
 import { useAuthStore } from '@/store/useAuthStore.js';
-import { fetchProfile } from '@/api/auth.api.js';
-vi.mock('@/api/auth.api.js', () => ({ fetchProfile: vi.fn() }));
+import { fetchMyCounts, fetchProfile } from '@/api/auth.api.js';
+import { clearUserLocalCaches } from '@/utils/storageCache.js';
+
+vi.mock('@/api/auth.api.js', () => ({
+  fetchProfile: vi.fn(),
+  fetchMyCounts: vi.fn(),
+}));
 vi.mock('vue-router', () => ({ useRouter: () => ({ replace: vi.fn() }) }));
 let wrapper;
 beforeEach(() => {
+  vi.clearAllMocks();
+  localStorage.clear();
   setActivePinia(createPinia());
   useAuthStore().setSession({
     user: { id: 'owner', role: 'user', displayName: '小饭' },
@@ -20,8 +27,23 @@ beforeEach(() => {
     followingCount: 12,
     followerCount: 8,
   });
+  fetchMyCounts.mockResolvedValue({
+    followingCount: 12,
+    followerCount: 8,
+    favoriteDishCount: 15,
+    favoritePostCount: 9,
+    myPostCount: 6,
+    myReviewCount: 4,
+    myVenueReviewCount: 3,
+    myReplyCount: 2,
+    totalUnreadCount: 5,
+  });
 });
-afterEach(() => wrapper?.unmount());
+afterEach(async () => {
+  wrapper?.unmount();
+  await clearUserLocalCaches('owner');
+  localStorage.clear();
+});
 async function render() {
   wrapper = mount(ProfileView, {
     global: {
@@ -71,4 +93,19 @@ it('管理账号不暴露注销入口，普通用户设置继续保留', async (
     .map((link) => link.props('to').name);
   expect(links).not.toContain('accountLifecycle');
   expect(links).toContain('changePassword');
+});
+
+it('以本地缓存为主复用计数并展示 MB 单位及清理本地缓存按钮', async () => {
+  await render();
+  expect(fetchMyCounts).toHaveBeenCalledTimes(1);
+  expect(wrapper.text()).toContain('15');
+  expect(wrapper.get('[data-testid="web-cache-size"]').text()).toContain('MB');
+
+  wrapper.unmount();
+  await render();
+  expect(fetchMyCounts).toHaveBeenCalledTimes(1);
+
+  await wrapper.get('.profile-page__cache-row').trigger('click');
+  await flushPromises();
+  expect(wrapper.text()).toContain('本地缓存已清理');
 });

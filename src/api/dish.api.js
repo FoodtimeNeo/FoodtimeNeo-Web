@@ -1,4 +1,5 @@
 import { http } from './http.js';
+import { adjustActiveCounts } from '@/utils/storageCache.js';
 export const searchDishes = (q, page = 1, options = {}, filters = {}) => {
   const params = { q, page, size: 20, sort: filters.sort || 'relevance' };
   const halls = Array.isArray(filters.diningHallIds)
@@ -16,8 +17,19 @@ const favoritePath = (id) =>
   `/users/me/dish-favorites/${encodeURIComponent(id)}`;
 export const fetchDishFavorite = (id, options = {}) =>
   http.get(favoritePath(id), options);
-export const setDishFavorite = (id, saved) =>
-  saved ? http.put(favoritePath(id)) : http.delete(favoritePath(id));
+export const setDishFavorite = async (id, saved) => {
+  const result = await (saved
+    ? http.put(favoritePath(id))
+    : http.delete(favoritePath(id)));
+  adjustActiveCounts((c) => ({
+    ...c,
+    favoriteDishCount: Math.max(
+      0,
+      (Number(c.favoriteDishCount) || 0) + (saved ? 1 : -1),
+    ),
+  }));
+  return result;
+};
 export const fetchFavoriteDishes = (page = 1, options = {}, filters = {}) => {
   const params = { page, size: 20 };
   if (filters.groupId) params.groupId = filters.groupId;

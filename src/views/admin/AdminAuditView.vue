@@ -440,7 +440,11 @@ onBeforeUnmount(() => {
   >
     <div v-if="selected" class="audit-dialog__body">
       <AuditContent :row="selected" :details="details" full />
-      <p v-if="detailLoading" role="status">完整内容加载中…</p>
+      <LoadingState
+        v-if="detailLoading"
+        variant="inline"
+        message="完整内容加载中…"
+      />
       <div
         v-else-if="detailFailure"
         class="audit-dialog__detail-error"

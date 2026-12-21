@@ -5,12 +5,20 @@ import EmptyState from './EmptyState.vue';
 import ErrorState from './ErrorState.vue';
 
 describe('内容状态组件', () => {
-  it('加载态向辅助技术报告状态', () => {
+  it('加载态向辅助技术报告状态并渲染品牌骨架屏', () => {
     const wrapper = mount(LoadingState, {
       props: { message: '正在读取食堂' },
     });
     expect(wrapper.attributes('role')).toBe('status');
     expect(wrapper.text()).toContain('正在读取食堂');
+    expect(wrapper.find('progress.content-state__spinner').exists()).toBe(true);
+    expect(wrapper.find('.content-state__skeleton').exists()).toBe(true);
+
+    const inlineWrapper = mount(LoadingState, {
+      props: { variant: 'inline', message: '小块加载中' },
+    });
+    expect(inlineWrapper.find('.content-state__skeleton').exists()).toBe(false);
+    expect(inlineWrapper.text()).toContain('小块加载中');
   });
 
   it('空态显示说明与可选操作插槽', () => {

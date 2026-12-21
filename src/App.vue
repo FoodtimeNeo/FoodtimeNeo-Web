@@ -12,6 +12,7 @@ import { useAuthStore } from '@/store/useAuthStore.js';
 import { useInboxStore } from '@/store/useInboxStore.js';
 import { useLoginNotice } from '@/composables/useLoginNotice.js';
 import { useAppShell } from '@/composables/useAppShell.js';
+import { sharedDirectMessageSocket } from '@/services/directMessageSocket.js';
 import { fetchUnreadNoticeCount } from '@/api/notice.api.js';
 import { fetchUnreadMessageCount } from '@/api/message.api.js';
 import { fetchConversationUnread } from '@/api/directMessage.api.js';
@@ -19,10 +20,35 @@ import { syncAppBadge } from '@/utils/iosPwa.js';
 
 const auth = useAuthStore();
 const inbox = useInboxStore();
-const loginNotice = useLoginNotice();
+const loginNotice = useLoginNotice({
+  onUnread: (count) => {
+    if (auth.isAuthenticated) inbox.setNoticeUnreadCount(count);
+  },
+  onSync: () => {
+    if (auth.isAuthenticated) inbox.bumpNotices();
+  },
+  onIncoming: () => {
+    if (auth.isAuthenticated) inbox.bumpNotices();
+  },
+  onRecall: (noticeId) => {
+    if (auth.isAuthenticated) inbox.markNoticeRecalled(noticeId);
+  },
+});
 const { isMobileApp } = useAppShell();
+const unsubscribeWs = sharedDirectMessageSocket.subscribe((type, payload) => {
+  if (!auth.isAuthenticated) return;
+  if (type === 'connected' && typeof payload?.unreadCount === 'number') {
+    inbox.setDirectUnreadCount(payload.unreadCount);
+  } else if (type === 'unread' && typeof payload?.unreadCount === 'number') {
+    inbox.setDirectUnreadCount(payload.unreadCount);
+  } else if (type === 'message' || type === 'read') {
+    inbox.recordDirectEvent({ type, payload });
+  }
+});
 onUnmounted(() => {
   generation++;
+  unsubscribeWs();
+  sharedDirectMessageSocket.stop();
   document.removeEventListener('visibilitychange', refreshVisibleInbox);
 });
 function resolveLayout(route) {
@@ -43,11 +69,11 @@ async function refreshInbox() {
       fetchConversationUnread(),
     ]);
     if (ticket === generation && auth.isAuthenticated)
-      inbox.setUnreadCount(
-        (notices?.unreadCount || 0) +
-          (messages?.unreadCount || 0) +
-          (chats?.unreadCount || 0),
-      );
+      inbox.setBreakdown({
+        notices: notices?.unreadCount || 0,
+        messages: messages?.unreadCount || 0,
+        chats: chats?.unreadCount || 0,
+      });
   } catch {
     /* The inbox itself exposes retryable errors; login must remain usable. */
   }
@@ -67,7 +93,11 @@ watch(
     if (id) {
       inbox.bind(id);
       refreshInbox();
-    } else inbox.clear();
+      sharedDirectMessageSocket.start();
+    } else {
+      sharedDirectMessageSocket.stop();
+      inbox.clear();
+    }
   },
   { immediate: true, flush: 'sync' },
 );

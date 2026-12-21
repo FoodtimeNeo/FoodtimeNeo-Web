@@ -4,7 +4,10 @@ import {
   searchAdminNotices,
   saveNoticeMarkdown,
   saveNoticeSchedule,
+  recallAdminNotice,
+  fetchNoticeRolloutHealth,
 } from '@/api/notice.api.js';
+import { ElMessageBox } from 'element-plus';
 import { noticeHeading } from '@/utils/noticeMarkdown.js';
 import {
   formatNoticeTime,
@@ -12,6 +15,7 @@ import {
   noticeSchedulePayload,
 } from '@/utils/noticeSchedule.js';
 import NoticeMarkdown from '@/components/NoticeMarkdown.vue';
+import LoadingState from '@/components/base/LoadingState.vue';
 
 const editor = ref(false),
   content = ref(''),
@@ -38,13 +42,28 @@ const statuses = {
   active: '弹窗生效中',
   paused: '弹窗已停用',
   expired: '已截止，信箱留档',
+  recalled: '已撤回（用户端已隐藏）',
 };
+const loadLabels = { LOW: '低负载', MEDIUM: '中等负载', HIGH: '高负载' };
+const serverHealth = ref(null);
+async function loadHealth() {
+  if (typeof fetchNoticeRolloutHealth !== 'function') return;
+  try {
+    const res = await fetchNoticeRolloutHealth();
+    if (!disposed) serverHealth.value = res;
+  } catch {
+    /* Server load indicator is informational only. */
+  }
+}
 async function load() {
   const ticket = ++sequence;
   loading.value = true;
   failure.value = '';
   try {
-    const result = await searchAdminNotices(page.value, query.value);
+    const [result] = await Promise.all([
+      searchAdminNotices(page.value, query.value),
+      loadHealth(),
+    ]);
     if (disposed || ticket !== sequence) return;
     rows.value = result.items;
     total.value = result.total;
@@ -138,6 +157,35 @@ async function toggle(row) {
     writing.value = false;
   }
 }
+async function recall(row) {
+  if (writing.value || row.status === 'recalled') return;
+  const confirmed = await ElMessageBox.confirm(
+    '撤回后所有用户将立即隐藏此公告（含已收到的在线弹窗与信箱列表），确定撤回吗？',
+    '撤回公告',
+    {
+      confirmButtonText: '确认撤回',
+      cancelButtonText: '取消',
+      type: 'warning',
+    },
+  ).then(
+    () => true,
+    () => false,
+  );
+  if (!confirmed) return;
+  writing.value = true;
+  failure.value = '';
+  message.value = '';
+  try {
+    await recallAdminNotice(row.id);
+    if (disposed) return;
+    message.value = '公告已撤回，在线客户端已即时隐藏';
+    await load();
+  } catch (error) {
+    if (!disposed) failure.value = error.message || '撤回失败，请重试';
+  } finally {
+    writing.value = false;
+  }
+}
 function search() {
   page.value = 1;
   load();
@@ -151,8 +199,15 @@ function turn(delta) {
   <section class="admin-notices">
     <h2 class="section-title">公告管理</h2>
     <p>
-      时间统一为
-      UTC+8。到发布时间进入用户信箱，弹窗按开始和截止时间显示。每类只弹最新有效一条，先更新公告，再普通公告。
+      时间统一为 UTC+8。到发布时间经由服务端 SSE
+      按服务器性能分批渐进推送，弹窗按开始和截止时间显示；撤回后所有用户端立即隐藏。
+    </p>
+    <p v-if="serverHealth" class="notice-health">
+      当前 SSE 推送负载：{{
+        loadLabels[serverHealth.loadLevel] || serverHealth.loadLevel
+      }}（CPU {{ Math.round((serverHealth.cpuLoad || 0) * 100) }}% · 内存
+      {{ Math.round((serverHealth.memoryRatio || 0) * 100) }}% · 在线 SSE 连接
+      {{ serverHealth.activeConnections }}）
     </p>
     <nav aria-label="公告管理功能">
       <button :disabled="writing" @click="create">创建公告</button
@@ -212,6 +267,25 @@ function turn(delta) {
             step="60"
             :disabled="writing"
         /></label>
+        <label
+          >分批推送每批人数（留空按服务器性能自动调节）<input
+            v-model="form.rolloutBatchSize"
+            type="number"
+            min="1"
+            max="1000"
+            placeholder="自动（例如 30）"
+            :disabled="writing"
+        /></label>
+        <label
+          >分批间隔毫秒（留空自动调节）<input
+            v-model="form.rolloutIntervalMs"
+            type="number"
+            min="100"
+            max="60000"
+            step="100"
+            placeholder="自动（例如 1000ms）"
+            :disabled="writing"
+        /></label>
       </div>
       <label class="notice-check"
         ><input
@@ -266,7 +340,7 @@ function turn(delta) {
             :disabled="writing" /></label
         ><button :disabled="loading || writing">搜索</button>
       </form>
-      <p v-if="loading" role="status">加载中…</p>
+      <LoadingState v-if="loading" variant="list" message="公告列表加载中…" />
       <p v-else-if="!rows.length">没有匹配的公告</p>
       <article v-for="row in rows" :key="row.id" class="notice-record">
         <h3>{{ row.title }}</h3>
@@ -297,16 +371,47 @@ function turn(delta) {
               }}
             </dd>
           </div>
+          <div v-if="row.recalledAt">
+            <dt>撤回时间</dt>
+            <dd>{{ formatNoticeTime(row.recalledAt) }}</dd>
+          </div>
+          <div v-if="row.rollout">
+            <dt>分批推送进度</dt>
+            <dd>
+              {{ row.rollout.dispatchedCount }} /
+              {{ row.rollout.totalTargets }} （{{
+                row.rollout.state === 'recalled'
+                  ? '已撤回'
+                  : row.rollout.state === 'completed'
+                    ? '已完成'
+                    : row.rollout.state === 'in_progress'
+                      ? '分批推送中'
+                      : '待触发'
+              }}
+              · {{ loadLabels[row.rollout.serverLoadLevel] || '自动' }}，每批
+              {{ row.rollout.batchSize }} 人 / {{ row.rollout.intervalMs }}ms）
+            </dd>
+          </div>
         </dl>
         <div class="notice-actions">
           <button :disabled="writing" @click="edit(row)">编辑</button
           ><button
-            v-if="row.published"
+            v-if="row.published && row.status !== 'recalled'"
             :disabled="writing"
             @click="toggle(row)"
           >
             {{ row.enabled ? '停用弹窗' : '启用弹窗' }}</button
-          ><button v-else :disabled="writing" @click="edit(row)">
+          ><button
+            v-if="row.published && row.status !== 'recalled'"
+            :disabled="writing"
+            @click="recall(row)"
+          >
+            撤回公告</button
+          ><button
+            v-else-if="!row.published"
+            :disabled="writing"
+            @click="edit(row)"
+          >
             设置发布计划
           </button>
         </div>
