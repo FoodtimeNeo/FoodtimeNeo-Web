@@ -34,3 +34,38 @@ it('餐厅详情保留列表发布者资料，完整内容包含全部 AI 诊断
   expect(wrapper.text()).toContain('待核实');
   expect(wrapper.find('script').exists()).toBe(false);
 });
+
+it('社区帖子完整审核视图只读展示投票内容', () => {
+  const wrapper = mount(AuditContent, {
+    props: {
+      row: {
+        id: 'post-audit-1',
+        type: 'community-post',
+        userId: 'author-id',
+        userDisplayName: '发布者',
+      },
+      full: true,
+      details: {
+        post: {
+          id: 'post-audit-1',
+          title: '食堂投票贴',
+          content: '帮我选一下',
+          status: 'pending',
+          images: [],
+          poll: {
+            id: 'poll-1',
+            question: '中午去哪吃？',
+            options: [
+              { id: 'o1', label: '学一' },
+              { id: 'o2', label: '留园' },
+            ],
+          },
+        },
+      },
+    },
+  });
+  expect(wrapper.text()).toContain('食堂投票贴');
+  expect(wrapper.text()).toContain('中午去哪吃？');
+  expect(wrapper.text()).toContain('学一');
+  expect(wrapper.text()).toContain('投票内容预览');
+});

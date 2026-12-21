@@ -9,6 +9,7 @@ import {
   fetchCommentStatus,
 } from '@/api/community.api.js';
 import CommunityCommentItem from './CommunityCommentItem.vue';
+import LoadingState from '@/components/base/LoadingState.vue';
 const props = defineProps({
   postId: { type: String, required: true },
   embedded: Boolean,
@@ -368,7 +369,11 @@ defineExpose({
     <p v-if="error" role="alert">
       {{ error }} <button type="button" @click="load()">重试加载</button>
     </p>
-    <p v-if="loading && !roots.length" role="status">评论加载中…</p>
+    <LoadingState
+      v-if="loading && !roots.length"
+      variant="inline"
+      message="评论加载中…"
+    />
     <p v-else-if="!error && !roots.length">还没有评论，聊聊你的美食体验吧。</p>
     <div v-for="root in roots" :key="root.id" class="comment-thread">
       <CommunityCommentItem

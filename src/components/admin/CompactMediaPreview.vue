@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { ElImageViewer } from 'element-plus';
+import LoadingState from '@/components/base/LoadingState.vue';
 import MediaImage from '@/components/base/MediaImage.vue';
 import { useMediaSource } from '@/composables/useMediaSource.js';
 import { mediaVariant } from '@/utils/mediaUrl.js';
@@ -33,7 +34,7 @@ const urls = computed(() => (source.value ? [source.value] : []));
     />
     <span>查看大图</span>
   </button>
-  <p v-if="open && loading" role="status">大图加载中…</p>
+  <LoadingState v-if="open && loading" variant="inline" message="大图加载中…" />
   <div v-if="open && failed" role="alert">
     大图加载失败。<button type="button" @click="retry">重试加载大图</button
     ><button type="button" @click="open = false">取消</button>

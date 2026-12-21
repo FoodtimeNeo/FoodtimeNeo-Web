@@ -8,6 +8,7 @@ import {
 import { useAsyncData } from '@/composables/useAsyncData.js';
 import { filterCatalogByName } from '@/composables/useCatalogSearch.js';
 import AppIcon from '@/components/base/AppIcon.vue';
+import LoadingState from '@/components/base/LoadingState.vue';
 
 const selected = defineModel({ type: Object, default: null });
 const open = ref('');
@@ -111,9 +112,11 @@ function pick(item) {
           :placeholder="`筛选${level.label}，留空显示全部`"
           @keydown.enter.prevent
         />
-        <p v-if="state.loading.value" role="status">
-          正在加载{{ level.label }}…
-        </p>
+        <LoadingState
+          v-if="state.loading.value"
+          variant="inline"
+          :message="`正在加载${level.label}…`"
+        />
         <template v-else-if="state.error.value">
           <p role="alert">{{ state.error.value.message }}</p>
           <button type="button" @click="state.load">重试</button>
@@ -141,10 +144,18 @@ function pick(item) {
 
 <style scoped>
 .dish-picker {
-  margin: 12px 0;
-  border: 1px solid var(--ft-color-border);
+  margin: 0;
+  border: 1px solid var(--ft-border-subtle);
+  border-radius: 14px;
+  background: var(--ft-color-surface);
   min-width: 0;
-  padding: 0 10px 6px;
+  padding: 6px 12px 8px;
+}
+.dish-picker legend {
+  padding: 0 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ft-color-text-muted);
 }
 .dish-picker__level + .dish-picker__level {
   border-top: 1px solid var(--ft-color-border);

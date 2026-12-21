@@ -6,6 +6,12 @@ import {
   shallowRef,
   toValue,
 } from 'vue';
+import {
+  getActiveCacheUser,
+  getLocalData,
+  putLocalData,
+  USER_CACHE_TTL_MS,
+} from '@/utils/storageCache.js';
 
 const asyncDataCache = new Map();
 const keyGenerations = new Map();
@@ -24,10 +30,18 @@ export function clearAsyncDataCache(key) {
 
 export function useAsyncData(
   loader,
-  { immediate = true, initial = null, cacheKey = null, ttl = 180000 } = {},
+  {
+    immediate = true,
+    initial = null,
+    cacheKey = null,
+    ttl = 180000,
+    persist = false,
+  } = {},
 ) {
+  const effectiveTtl = persist && ttl === 180000 ? USER_CACHE_TTL_MS : ttl;
   const cached = cacheKey ? asyncDataCache.get(toValue(cacheKey)) : null;
-  const isCacheValid = cached && ttl > 0 && Date.now() - cached.timestamp < ttl;
+  const isCacheValid =
+    cached && effectiveTtl > 0 && Date.now() - cached.timestamp < effectiveTtl;
 
   const data = shallowRef(cached ? cached.data : initial);
   const error = ref(null);
@@ -66,6 +80,10 @@ export function useAsyncData(
             data: result,
             timestamp: Date.now(),
           });
+          if (persist) {
+            const uid = getActiveCacheUser();
+            if (uid) putLocalData(uid, requestCacheKey, result).catch(() => {});
+          }
         }
       }
     } catch (failure) {
@@ -100,7 +118,32 @@ export function useAsyncData(
 
   if (immediate) {
     if (!isCacheValid) {
-      load();
+      if (persist && cacheKey && getActiveCacheUser()) {
+        const requestCacheKey = toValue(cacheKey);
+        const uid = getActiveCacheUser();
+        const globalVersion = globalGeneration;
+        getLocalData(uid, requestCacheKey, effectiveTtl)
+          .then((persisted) => {
+            if (!active || globalVersion !== globalGeneration) return;
+            if (persisted !== null && persisted !== undefined) {
+              asyncDataCache.set(requestCacheKey, {
+                data: persisted,
+                timestamp: Date.now(),
+              });
+              if (!hasLoaded.value) {
+                data.value = persisted;
+                hasLoaded.value = true;
+                return;
+              }
+            }
+            if (!hasLoaded.value) load();
+          })
+          .catch(() => {
+            if (active && !hasLoaded.value) load();
+          });
+      } else {
+        load();
+      }
     }
   }
 

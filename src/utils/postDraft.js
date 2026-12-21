@@ -55,8 +55,27 @@ export function draftKey(serviceOrigin, ownerId) {
   return `${serviceOrigin}::${ownerId}`;
 }
 
-export function isBlankDraft({ title = '', content = '', images = [] } = {}) {
-  return !title.trim() && !content.trim() && images.length === 0;
+export function hasPollDraft(poll) {
+  if (!poll || typeof poll !== 'object') return false;
+  if (String(poll.question || '').trim()) return true;
+  return (
+    Array.isArray(poll.options) &&
+    poll.options.some((option) => String(option || '').trim().length > 0)
+  );
+}
+
+export function isBlankDraft({
+  title = '',
+  content = '',
+  images = [],
+  poll = null,
+} = {}) {
+  return (
+    !title.trim() &&
+    !content.trim() &&
+    images.length === 0 &&
+    !hasPollDraft(poll)
+  );
 }
 
 export async function loadDraft(serviceOrigin, ownerId) {

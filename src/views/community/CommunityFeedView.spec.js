@@ -12,6 +12,7 @@ const fetchCommunityPosts = vi.fn();
 const fetchMyCommunityPosts = vi.fn();
 const fetchMyCommunityFavorites = vi.fn();
 const createCommunityPost = vi.fn();
+const voteCommunityPoll = vi.fn();
 const mockPush = vi.fn();
 const mockReplace = vi.fn();
 const routeState = { params: {}, query: {} };
@@ -21,6 +22,7 @@ vi.mock('@/api/community.api.js', () => ({
   fetchMyCommunityPosts: (...args) => fetchMyCommunityPosts(...args),
   fetchMyCommunityFavorites: (...args) => fetchMyCommunityFavorites(...args),
   createCommunityPost: (...args) => createCommunityPost(...args),
+  voteCommunityPoll: (...args) => voteCommunityPoll(...args),
 }));
 
 vi.mock('vue-router', async (importOriginal) => ({

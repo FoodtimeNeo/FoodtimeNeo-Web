@@ -37,6 +37,7 @@ export async function fetchCaptcha() {
 export const fetchCurrentUser = () =>
   http.get('/auth/me', { skipUnauthorized: true });
 export const fetchProfile = () => http.get('/users/me/profile');
+export const fetchMyCounts = () => http.get('/users/me/profile/counts');
 export const fetchRegistrationPolicy = () =>
   http.get('/auth/registration-policy');
 export const register = ({

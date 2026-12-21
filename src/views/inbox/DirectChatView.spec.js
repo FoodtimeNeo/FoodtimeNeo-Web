@@ -179,3 +179,49 @@ it('长按打开操作，滚动取消长按，自己的消息只提供复制', a
   expect(own.find('[role="dialog"]').text()).not.toContain('举报');
   own.unmount();
 });
+
+it('空会话展示校园干饭破冰卡片，点击填充胶囊输入框并按时间戳先后渲染消息', async () => {
+  api.fetchConversationMessages.mockResolvedValueOnce({
+    items: [],
+    hasMore: false,
+    nextCursor: null,
+  });
+  const emptyView = renderChat();
+  await flushPromises();
+  expect(emptyView.text()).toContain('宝藏窗口问问');
+  const starter = emptyView
+    .findAll('.chat-welcome__card')
+    .find((item) => item.text().includes('宝藏窗口问问'));
+  await starter.trigger('click');
+  expect(emptyView.find('textarea').element.value).toContain('食堂窗口');
+  emptyView.unmount();
+
+  api.fetchConversationMessages.mockResolvedValueOnce({
+    items: [
+      {
+        id: 'm-late',
+        conversationId: 'c1',
+        senderId: 'me',
+        content: '后发的回复',
+        createdAt: '2026-11-06T10:05:00Z',
+        sentAtMs: 1793959500000,
+      },
+      {
+        id: 'm-early',
+        conversationId: 'c1',
+        senderId: 'u2',
+        content: '先发的问候',
+        createdAt: '2026-11-06T10:00:00Z',
+        sentAtMs: 1793959200000,
+      },
+    ],
+    hasMore: false,
+    nextCursor: null,
+  });
+  const sortedView = renderChat();
+  await flushPromises();
+  const bubbles = sortedView.findAll('.chat-page__message p');
+  expect(bubbles.map((b) => b.text())).toEqual(['先发的问候', '后发的回复']);
+  expect(sortedView.findAll('.chat-page__msg-time')).toHaveLength(2);
+  sortedView.unmount();
+});

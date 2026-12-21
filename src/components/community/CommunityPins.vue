@@ -1,6 +1,21 @@
 <script setup>
+import { inject } from 'vue';
+import { routerKey } from 'vue-router';
+
 defineProps({ items: { type: Array, default: () => [] } });
-defineEmits(['open']);
+const emit = defineEmits(['open', 'author']);
+const router = inject(routerKey, null);
+
+function openAuthor(post) {
+  if (!post?.userId) return;
+  emit('author', post);
+  if (router) {
+    void router.push({
+      name: 'communityAuthor',
+      params: { userId: post.userId },
+    });
+  }
+}
 </script>
 <template>
   <section v-if="items.length" class="community-pins" aria-label="置顶食记">
@@ -11,7 +26,19 @@ defineEmits(['open']);
           <span class="community-pins__stamp">置顶</span>
           <span class="community-pins__copy"
             ><strong>{{ post.title }}</strong
-            ><small>@{{ post.userDisplayName || '校园干饭人' }}</small></span
+            ><small
+              v-if="post.userId"
+              class="community-pins__author"
+              role="link"
+              tabindex="0"
+              :aria-label="`查看 ${post.userDisplayName || '校园干饭人'} 的主页`"
+              @click.stop="openAuthor(post)"
+              @keydown.enter.stop.prevent="openAuthor(post)"
+              @keydown.space.stop.prevent="openAuthor(post)"
+              >@{{ post.userDisplayName || '校园干饭人' }}</small
+            ><small v-else
+              >@{{ post.userDisplayName || '校园干饭人' }}</small
+            ></span
           >
         </button>
       </li>
@@ -77,6 +104,16 @@ strong {
   font-size: 15px;
   overflow-wrap: anywhere;
   line-height: 1.4;
+}
+.community-pins__author {
+  justify-self: start;
+  cursor: pointer;
+}
+.community-pins__author:hover,
+.community-pins__author:focus-visible {
+  color: var(--ft-color-primary);
+  text-decoration: underline;
+  outline: none;
 }
 small {
   color: var(--ft-color-text-muted);

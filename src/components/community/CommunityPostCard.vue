@@ -1,5 +1,6 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, inject } from 'vue';
+import { routerKey } from 'vue-router';
 import MediaImage from '@/components/base/MediaImage.vue';
 import SearchHighlight from '@/components/base/SearchHighlight.vue';
 
@@ -12,7 +13,8 @@ const props = defineProps({
   },
 });
 
-const emit = defineEmits(['click']);
+const emit = defineEmits(['click', 'author']);
+const router = inject(routerKey, null);
 
 const coverImage = computed(() => {
   if (props.post.images && props.post.images.length > 0) {
@@ -44,6 +46,21 @@ const aspectStyle = computed(() => {
 function handleClick() {
   emit('click', props.post);
 }
+
+const authorId = computed(
+  () => props.post.userId || props.post.author?.id || '',
+);
+
+function handleAuthorClick() {
+  if (!authorId.value) return;
+  emit('author', props.post);
+  if (router) {
+    void router.push({
+      name: 'communityAuthor',
+      params: { userId: authorId.value },
+    });
+  }
+}
 </script>
 
 <template>
@@ -65,11 +82,24 @@ function handleClick() {
         loading="lazy"
       />
       <div v-else class="community-post-card__image-placeholder">
+        <div v-if="post.poll" class="community-post-card__poll-preview">
+          <span class="community-post-card__poll-chip">投票</span>
+          <strong>{{ post.poll.question }}</strong>
+        </div>
         <p v-if="textExcerpt" class="community-post-card__note-excerpt">
           {{ textExcerpt }}
         </p>
-        <span v-else>🍲 美食记录</span>
+        <span v-else-if="!post.poll">🍲 美食记录</span>
       </div>
+
+      <!-- 投票角标（有图帖右上角或仅投票） -->
+      <span
+        v-if="post.poll && coverImage"
+        class="community-post-card__poll-badge"
+        aria-hidden="true"
+      >
+        投票
+      </span>
 
       <!-- 多图小标识（右上角） -->
       <span
@@ -97,7 +127,19 @@ function handleClick() {
         {{ venueTag }}
       </p>
       <div v-if="post.author" class="community-post-card__author-info">
-        <span class="community-post-card__author-name">
+        <span
+          v-if="authorId"
+          class="community-post-card__author-name community-post-card__author-name--link"
+          role="link"
+          tabindex="0"
+          :aria-label="`查看 ${post.author.name || '校园干饭人'} 的主页`"
+          @click.stop="handleAuthorClick"
+          @keydown.enter.stop.prevent="handleAuthorClick"
+          @keydown.space.stop.prevent="handleAuthorClick"
+        >
+          @{{ post.author.name || '校园干饭人' }}
+        </span>
+        <span v-else class="community-post-card__author-name">
           @{{ post.author.name || '校园干饭人' }}
         </span>
         <span
@@ -178,8 +220,10 @@ function handleClick() {
     min-height: 136px;
     padding: 16px 14px;
     display: flex;
-    align-items: center;
+    flex-direction: column;
+    align-items: flex-start;
     justify-content: center;
+    gap: 8px;
     color: var(--ft-color-text-muted, #6e5547);
     font-size: var(--ft-font-size-sm, 14px);
     background: linear-gradient(
@@ -187,6 +231,45 @@ function handleClick() {
       var(--zine-paper-card-alt),
       var(--ft-color-bg-soft)
     );
+  }
+
+  &__poll-preview {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: 100%;
+
+    strong {
+      font-size: 13px;
+      line-height: 1.4;
+      color: var(--ft-color-text);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+  }
+
+  &__poll-chip {
+    align-self: flex-start;
+    padding: 2px 8px;
+    border-radius: var(--ft-radius-pill);
+    background: var(--zine-stamp-blue-soft);
+    color: var(--zine-stamp-blue);
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  &__poll-badge {
+    position: absolute;
+    bottom: 8px;
+    left: 8px;
+    padding: 2px 8px;
+    border-radius: var(--ft-radius-pill);
+    background: rgb(28 20 15 / 72%);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
   }
 
   &__note-excerpt {
@@ -275,6 +358,18 @@ function handleClick() {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+
+    &--link {
+      cursor: pointer;
+      transition: color var(--ft-transition-fast, 180ms ease);
+
+      &:hover,
+      &:focus-visible {
+        color: var(--ft-color-primary);
+        text-decoration: underline;
+        outline: none;
+      }
+    }
   }
 
   &__likes {

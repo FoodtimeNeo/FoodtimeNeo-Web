@@ -17,7 +17,9 @@ async function report() {
     const prompt =
       targetType === 'message'
         ? '平台管理员会收到所选私信及举报说明。'
-        : '请说明内容违反了哪些社区规则。';
+        : targetType === 'user'
+          ? '请说明举报该用户的原因，管理员核实后将按社区规范处理。'
+          : '请说明内容违反了哪些社区规则。';
     const answer = await ElMessageBox.prompt(prompt, '举报', {
       confirmButtonText: '提交举报',
       cancelButtonText: '取消',

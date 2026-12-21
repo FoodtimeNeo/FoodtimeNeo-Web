@@ -14,8 +14,15 @@ vi.mock('@/utils/postDraft.js', () => ({
   loadDraft: storage.load,
   saveDraft: storage.save,
   deleteDraft: storage.remove,
-  isBlankDraft: ({ title = '', content = '', images = [] } = {}) =>
-    !title.trim() && !content.trim() && !images.length,
+  hasPollDraft: (poll) =>
+    Boolean(
+      poll &&
+      (String(poll.question || '').trim() ||
+        (Array.isArray(poll.options) &&
+          poll.options.some((item) => String(item || '').trim()))),
+    ),
+  isBlankDraft: ({ title = '', content = '', images = [], poll = null } = {}) =>
+    !title.trim() && !content.trim() && !images.length && !poll,
 }));
 vi.mock('@/api/community.api.js', () => ({
   createCommunityPost: vi.fn(),
@@ -227,4 +234,33 @@ it('consuming the draft command retains its editor; query navigation still asks 
   await button(wrapper, '不保存').trigger('click');
   await changing;
   expect(router.currentRoute.value.query.tab).toBe('favorites');
+});
+
+it('retains and restores poll in local draft', async () => {
+  storage.load.mockResolvedValue({
+    title: '草稿投票',
+    content: '',
+    images: [],
+    poll: { question: '晚上吃啥？', options: ['煎饼', '盖饭'] },
+    localRevision: 2,
+  });
+  const wrapper = editor();
+  await flushPromises();
+  expect(wrapper.find('.poll-summary-card').text()).toContain('晚上吃啥？');
+
+  await wrapper.find('.composer-tool-btn--poll').trigger('click');
+  await wrapper.find('input[aria-label="投票主题"]').setValue('改个题目？');
+  await wrapper.find('.poll-composer-card__btn--done').trigger('click');
+  await button(wrapper, '取消').trigger('click');
+  await flushPromises();
+  await button(wrapper, '保存草稿').trigger('click');
+  await flushPromises();
+
+  expect(storage.save).toHaveBeenCalledWith(
+    expect.any(String),
+    expect.any(String),
+    expect.objectContaining({
+      poll: { question: '改个题目？', options: ['煎饼', '盖饭'] },
+    }),
+  );
 });

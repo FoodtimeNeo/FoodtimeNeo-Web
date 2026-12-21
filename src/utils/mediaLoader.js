@@ -2,9 +2,17 @@ import { ref } from 'vue';
 import { safeMediaUrl } from './mediaUrl.js';
 import { MEDIA_POLICY } from './mediaPolicy.js';
 import { isCatalogMedia, fetchCatalogImage } from './publicCatalogCache.js';
+import {
+  getActiveCacheUser,
+  getCachedMediaBlob,
+  putCachedMediaBlob,
+} from './storageCache.js';
 
 // Only live display references are retained here; persistent bytes belong to HTTP caching.
 export const mediaRevision = ref(0);
+export function getDisplayCacheBytes() {
+  return displayBytes;
+}
 const pending = new Map();
 // 浏览器负责磁盘缓存，内存中的地址只在同一会话内复用。
 const displayCache = new Map();
@@ -177,6 +185,39 @@ export function acquireMedia(value) {
           cache: 'default',
           signal: task.controller.signal,
         };
+        const activeUser = getActiveCacheUser();
+        if (
+          !isCatalogMedia(source) &&
+          activeUser &&
+          typeof indexedDB !== 'undefined'
+        ) {
+          const persisted = await getCachedMediaBlob(activeUser, source);
+          if (persisted?.blob) {
+            if (
+              generation !== mediaRevision.value ||
+              task.controller.signal.aborted ||
+              !task.count
+            )
+              throw new Error('图片请求已失效');
+            task.url = URL.createObjectURL(persisted.blob);
+            const syntheticHeaders = new Headers({
+              'Cache-Control': `private, max-age=${Math.max(1, Math.floor((persisted.freshUntil - Date.now()) / 1000))}`,
+              'Content-Type': persisted.type || 'image/jpeg',
+            });
+            if (
+              !remember(
+                source,
+                task.url,
+                persisted.bytes || persisted.blob.size || 0,
+                syntheticHeaders,
+              )
+            ) {
+              task.ephemeral = true;
+              ephemeralUrls.set(task.url, task.count);
+            }
+            return task.url;
+          }
+        }
         const response = isCatalogMedia(source)
           ? await fetchCatalogImage(source, {
               ...options,
@@ -211,6 +252,22 @@ export function acquireMedia(value) {
         const cachedInDisplay =
           !/no-store/i.test(policy) &&
           remember(source, task.url, blob.size, response.headers);
+        if (
+          !isCatalogMedia(source) &&
+          activeUser &&
+          typeof indexedDB !== 'undefined'
+        ) {
+          const entry = displayCache.get(source);
+          if (entry?.freshUntil && entry.freshUntil > Date.now()) {
+            putCachedMediaBlob(
+              activeUser,
+              source,
+              blob,
+              response.headers.get('Content-Type') || '',
+              entry.freshUntil,
+            ).catch(() => {});
+          }
+        }
         if (!cachedInDisplay) {
           task.ephemeral = true;
           ephemeralUrls.set(task.url, task.count);

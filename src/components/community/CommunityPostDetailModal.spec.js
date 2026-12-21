@@ -7,6 +7,7 @@ const fetchCommunityPostDetail = vi.fn();
 const fetchPostComments = vi.fn();
 const createPostComment = vi.fn();
 const recordPostView = vi.fn();
+const voteCommunityPoll = vi.fn();
 
 vi.mock('@/api/browsingHistory.api.js', () => ({
   fetchHistorySettings: vi.fn().mockResolvedValue({
@@ -30,6 +31,7 @@ vi.mock('@/api/community.api.js', () => ({
   }),
   fetchCommentReplies: async () => ({ items: [], hasMore: false }),
   createPostComment: (...args) => createPostComment(...args),
+  voteCommunityPoll: (...args) => voteCommunityPoll(...args),
 }));
 
 describe('CommunityPostDetailModal', () => {
@@ -229,5 +231,102 @@ describe('CommunityPostDetailModal', () => {
     await closeBtn.trigger('click');
     expect(wrapper.emitted('update:modelValue')).toBeTruthy();
     expect(wrapper.emitted('update:modelValue')[0]).toEqual([false]);
+  });
+
+  it('无图投票贴隐藏左侧媒体栏并支持在详情中直接投票', async () => {
+    const initial = {
+      id: 'p-poll',
+      title: '无图单选投票',
+      content: '帮我想想吃啥',
+      author: { id: 'u2', name: '同学B' },
+      status: 'approved',
+      createdAt: '2026-10-23T01:00:00Z',
+      images: [],
+      tags: [],
+      poll: {
+        id: 'poll-1',
+        question: '晚饭吃哪家？',
+        totalVotes: 0,
+        resultsVisible: false,
+        myOptionId: null,
+        options: [
+          {
+            id: 'o1',
+            label: '一食堂',
+            sortOrder: 0,
+            voteCount: null,
+            percentage: null,
+          },
+          {
+            id: 'o2',
+            label: '二食堂',
+            sortOrder: 1,
+            voteCount: null,
+            percentage: null,
+          },
+        ],
+      },
+      likeCount: 0,
+      commentCount: 0,
+      favoriteCount: 0,
+      likedByMe: false,
+      favoritedByMe: false,
+    };
+    const updatedPoll = {
+      id: 'poll-1',
+      question: '晚饭吃哪家？',
+      totalVotes: 1,
+      resultsVisible: true,
+      myOptionId: 'o1',
+      options: [
+        {
+          id: 'o1',
+          label: '一食堂',
+          sortOrder: 0,
+          voteCount: 1,
+          percentage: 100.0,
+        },
+        {
+          id: 'o2',
+          label: '二食堂',
+          sortOrder: 1,
+          voteCount: 0,
+          percentage: 0.0,
+        },
+      ],
+    };
+    fetchCommunityPostDetail.mockResolvedValue(initial);
+    fetchPostComments.mockResolvedValue([]);
+    voteCommunityPoll.mockResolvedValue(updatedPoll);
+
+    const wrapper = mount(CommunityPostDetailModal, {
+      props: {
+        modelValue: true,
+        postId: 'p-poll',
+        initialPost: null,
+      },
+      global: {
+        stubs: {
+          Teleport: true,
+        },
+      },
+    });
+    await flushPromises();
+
+    expect(wrapper.find('.redbook-media-pane').exists()).toBe(false);
+    expect(wrapper.find('.redbook-modal__card').classes()).toContain(
+      'is-no-media',
+    );
+    expect(wrapper.text()).toContain('晚饭吃哪家？');
+
+    await wrapper.find('.community-poll__choice').trigger('click');
+    await wrapper.find('.community-poll__submit').trigger('click');
+    await flushPromises();
+
+    expect(voteCommunityPoll).toHaveBeenCalledWith('p-poll', 'o1');
+    expect(wrapper.text()).toContain('1 票 · 100%');
+    expect(wrapper.emitted('postUpdated')).toContainEqual([
+      expect.objectContaining({ id: 'p-poll', poll: updatedPoll }),
+    ]);
   });
 });

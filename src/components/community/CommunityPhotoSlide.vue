@@ -12,6 +12,7 @@ const props = defineProps({
 });
 const emit = defineEmits(['dimensions']);
 const previewElement = ref(null);
+const previewReady = ref(false);
 const requested = ref(false);
 const ready = ref(false);
 const previewUrl = computed(() => mediaVariant(props.image.url, 'thumb'));
@@ -44,8 +45,12 @@ function dimensions(image) {
 }
 function loaded(event, full) {
   if (full) ready.value = true;
+  else previewReady.value = true;
   dimensions(event.currentTarget);
 }
+watch(previewUrl, () => {
+  previewReady.value = false;
+});
 function loadOriginal() {
   if (!canLoadOriginal.value) return;
   if (requested.value) original.retry();
@@ -72,6 +77,8 @@ defineExpose({ state, loadOriginal, retryPreview: preview.retry });
     v-if="preview.source.value && !preview.failed.value"
     v-show="!showOriginal"
     ref="previewElement"
+    class="photo-slide__img"
+    :class="{ 'is-revealed': previewReady }"
     :src="preview.source.value"
     :alt="alt"
     :style="active ? transform : undefined"
@@ -84,6 +91,8 @@ defineExpose({ state, loadOriginal, retryPreview: preview.retry });
   <img
     v-if="requested && original.source.value && !original.failed.value"
     v-show="showOriginal"
+    class="photo-slide__img"
+    :class="{ 'is-revealed': ready }"
     :src="original.source.value"
     :alt="alt"
     :style="active ? transform : undefined"
@@ -96,12 +105,29 @@ defineExpose({ state, loadOriginal, retryPreview: preview.retry });
 </template>
 
 <style scoped>
-img {
+.photo-slide__img {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: contain;
   pointer-events: none;
+  opacity: 0.12;
+  filter: brightness(0.24) contrast(1.04);
+  transition:
+    opacity 340ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 360ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.photo-slide__img.is-revealed {
+  opacity: 1;
+  filter: brightness(1) contrast(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .photo-slide__img {
+    filter: none;
+    transition: opacity 150ms linear;
+  }
 }
 </style>

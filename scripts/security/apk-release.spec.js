@@ -83,7 +83,7 @@ describe('published testing APK', () => {
     expect(new URL(manifest.apk.url).pathname).toBe(
       '/downloads/testing/FoodtimeNeo-Android.apk',
     );
-    expect(manifest.patches.some((patch) => patch.baseVersionCode === 22)).toBe(
+    expect(manifest.patches.some((patch) => patch.baseVersionCode === 42)).toBe(
       true,
     );
     for (const patch of manifest.patches) {

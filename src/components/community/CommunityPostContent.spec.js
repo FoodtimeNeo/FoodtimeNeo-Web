@@ -17,6 +17,7 @@ const api = vi.hoisted(() => ({
   setPostLike: vi.fn(),
   setPostFavorite: vi.fn(),
   deleteCommunityPost: vi.fn(),
+  voteCommunityPoll: vi.fn(),
 }));
 vi.mock('@/api/community.api.js', () => api);
 function content() {

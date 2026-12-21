@@ -27,6 +27,7 @@ import ReportButton from '@/components/base/ReportButton.vue';
 import DishLink from '@/components/canteen/DishLink.vue';
 import CommunityPinManager from './CommunityPinManager.vue';
 import CommunityPostEdit from './CommunityPostEdit.vue';
+import CommunityPostPoll from './CommunityPostPoll.vue';
 import { shareCommunityPost } from '@/composables/usePostShare.js';
 import { safeMediaUrl } from '@/utils/mediaUrl.js';
 import CommunityImageViewer from './CommunityImageViewer.vue';
@@ -435,6 +436,14 @@ function handleShare() {
   return shareCommunityPost(post.value?.id);
 }
 
+const hasImages = computed(() => Boolean(post.value?.images?.length));
+
+function onPollVoted(updatedPoll) {
+  if (!post.value || !updatedPoll) return;
+  post.value = { ...post.value, poll: updatedPoll };
+  emit('postUpdated', post.value);
+}
+
 function focusCommentInput() {
   nextTick(() => {
     Array.from(
@@ -507,7 +516,11 @@ async function removePost() {
         </button>
 
         <!-- 弹窗主体卡片容器 -->
-        <div class="redbook-modal__card" @click.stop>
+        <div
+          class="redbook-modal__card"
+          :class="{ 'is-no-media': post && !hasImages }"
+          @click.stop
+        >
           <LoadingState v-if="loading && !post" />
 
           <ErrorState
@@ -528,16 +541,39 @@ async function removePost() {
                 <AppIcon name="chevronLeft" class="mobile-header-btn__icon" />
               </button>
               <div class="mobile-header-author">
-                <img
-                  v-if="safeMediaUrl(post.author?.avatar)"
-                  :src="safeMediaUrl(post.author.avatar)"
-                  :alt="post.author.name"
-                  referrerpolicy="no-referrer"
-                  class="mobile-author-avatar"
-                />
-                <span v-else class="mobile-author-fallback">{{
-                  (post.author?.name || '饭')[0]
-                }}</span>
+                <RouterLink
+                  v-if="post.userId"
+                  class="mobile-author-avatar-link"
+                  :to="{
+                    name: 'communityAuthor',
+                    params: { userId: post.userId },
+                  }"
+                  :aria-label="`查看 ${post.author?.name || '校园干饭人'} 的头像主页`"
+                  @click="emit('update:modelValue', false)"
+                >
+                  <img
+                    v-if="safeMediaUrl(post.author?.avatar)"
+                    :src="safeMediaUrl(post.author.avatar)"
+                    :alt="post.author.name"
+                    referrerpolicy="no-referrer"
+                    class="mobile-author-avatar"
+                  />
+                  <span v-else class="mobile-author-fallback">{{
+                    (post.author?.name || '饭')[0]
+                  }}</span>
+                </RouterLink>
+                <template v-else>
+                  <img
+                    v-if="safeMediaUrl(post.author?.avatar)"
+                    :src="safeMediaUrl(post.author.avatar)"
+                    :alt="post.author.name"
+                    referrerpolicy="no-referrer"
+                    class="mobile-author-avatar"
+                  />
+                  <span v-else class="mobile-author-fallback">{{
+                    (post.author?.name || '饭')[0]
+                  }}</span>
+                </template>
                 <RouterLink
                   v-if="post.userId"
                   class="mobile-author-name"
@@ -593,9 +629,12 @@ async function removePost() {
             </header>
 
             <!-- 主内容展示区（左右分栏） -->
-            <div class="redbook-layout-main">
+            <div
+              class="redbook-layout-main"
+              :class="{ 'is-no-media': !hasImages }"
+            >
               <!-- 左侧：图片区域（自适应尺寸居中，保持原图比例） -->
-              <div class="redbook-media-pane">
+              <div v-if="hasImages" class="redbook-media-pane">
                 <CommunityImageViewer
                   :images="post.images || []"
                   :alt="post.title"
@@ -622,7 +661,28 @@ async function removePost() {
               <div class="redbook-info-pane">
                 <!-- 作者栏（PC 端展示） -->
                 <header class="redbook-author-bar">
-                  <div class="redbook-author-avatar-wrap">
+                  <RouterLink
+                    v-if="post.userId"
+                    class="redbook-author-avatar-wrap"
+                    :to="{
+                      name: 'communityAuthor',
+                      params: { userId: post.userId },
+                    }"
+                    :aria-label="`查看 ${post.author?.name || '校园干饭人'} 的主页`"
+                    @click="emit('update:modelValue', false)"
+                  >
+                    <img
+                      v-if="safeMediaUrl(post.author?.avatar)"
+                      :src="safeMediaUrl(post.author.avatar)"
+                      :alt="post.author.name"
+                      referrerpolicy="no-referrer"
+                      class="redbook-author-avatar"
+                    />
+                    <div v-else class="redbook-author-fallback">
+                      {{ (post.author?.name || '饭')[0] }}
+                    </div>
+                  </RouterLink>
+                  <div v-else class="redbook-author-avatar-wrap">
                     <img
                       v-if="safeMediaUrl(post.author?.avatar)"
                       :src="safeMediaUrl(post.author.avatar)"
@@ -723,6 +783,13 @@ async function removePost() {
 
                   <!-- 正文内容 -->
                   <p class="redbook-post-text">{{ post.content }}</p>
+                  <CommunityPostPoll
+                    v-if="post.poll"
+                    :post-id="post.id"
+                    :poll="post.poll"
+                    :post-status="post.status"
+                    @voted="onPollVoted"
+                  />
                   <DishLink
                     v-if="post.linkedDish"
                     :dish="post.linkedDish"
@@ -1237,6 +1304,12 @@ async function removePost() {
     overflow: hidden;
     display: flex;
     flex-direction: column;
+
+    @media (min-width: 769px) {
+      &.is-no-media {
+        width: min(94vw, 680px);
+      }
+    }
   }
 
   &__body {
@@ -1256,6 +1329,12 @@ async function removePost() {
   width: 100%;
   height: 100%;
   overflow: hidden;
+
+  &.is-no-media .redbook-info-pane {
+    width: 100%;
+    flex: 1;
+    border-left: 0;
+  }
 }
 
 // 移动端顶部导航默认在 PC 端隐藏
@@ -1449,6 +1528,10 @@ async function removePost() {
   color: var(--ft-color-text);
   white-space: pre-wrap;
   word-break: break-word;
+}
+
+.redbook-scroll-area :deep(.community-poll) {
+  margin-bottom: 16px;
 }
 
 .redbook-post-footline {
@@ -1755,6 +1838,12 @@ async function removePost() {
       display: flex;
       align-items: center;
       gap: 8px;
+    }
+
+    .mobile-author-avatar-link {
+      display: inline-flex;
+      text-decoration: none;
+      color: inherit;
     }
 
     .mobile-author-avatar {

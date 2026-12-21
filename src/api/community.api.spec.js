@@ -1,7 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { http } from './http.js';
-import { fetchCommunityPosts, createCommunityPost } from './community.api.js';
-vi.mock('./http.js', () => ({ http: { get: vi.fn(), post: vi.fn() } }));
+import {
+  fetchCommunityPosts,
+  createCommunityPost,
+  editCommunityPost,
+  voteCommunityPoll,
+} from './community.api.js';
+vi.mock('./http.js', () => ({
+  http: { get: vi.fn(), post: vi.fn(), put: vi.fn() },
+}));
 describe('真实社区接口适配', () => {
   beforeEach(() => vi.clearAllMocks());
   it('使用公开游标接口并保留服务端宽高和作者', async () => {
@@ -44,6 +51,60 @@ describe('真实社区接口适配', () => {
         imageUrls: ['/a', '/b'],
         clientRequestId: 'request',
       },
+      {},
+    );
+  });
+  it('创建与编辑携带投票并在投票操作时请求专用接口', async () => {
+    http.post.mockResolvedValue({ id: 'post-1' });
+    http.put.mockResolvedValue({ changed: true });
+    await createCommunityPost({
+      title: '无图投票',
+      content: '大家怎么选',
+      images: [],
+      clientRequestId: 'req-poll',
+      poll: { question: '午饭去哪吃？', options: ['一食堂', '二食堂'] },
+    });
+    expect(http.post).toHaveBeenCalledWith(
+      '/community/posts',
+      {
+        title: '无图投票',
+        content: '大家怎么选',
+        imageUrls: [],
+        clientRequestId: 'req-poll',
+        poll: { question: '午饭去哪吃？', options: ['一食堂', '二食堂'] },
+      },
+      {},
+    );
+
+    await editCommunityPost('post-1', {
+      title: '改投票',
+      content: '补充选项',
+      images: [],
+      expectedRevision: 1,
+      clientRequestId: 'req-edit',
+      poll: { question: '午饭去哪吃？', options: ['一食堂', '二食堂', '清真'] },
+    });
+    expect(http.put).toHaveBeenCalledWith(
+      '/community/posts/post-1',
+      {
+        title: '改投票',
+        content: '补充选项',
+        imageUrls: [],
+        dishId: null,
+        expectedRevision: 1,
+        clientRequestId: 'req-edit',
+        poll: {
+          question: '午饭去哪吃？',
+          options: ['一食堂', '二食堂', '清真'],
+        },
+      },
+      {},
+    );
+
+    await voteCommunityPoll('post-1', 'opt-2');
+    expect(http.post).toHaveBeenCalledWith(
+      '/community/posts/post-1/poll/vote',
+      { optionId: 'opt-2' },
       {},
     );
   });
