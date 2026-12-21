@@ -213,4 +213,59 @@ describe('PostCreateModal', () => {
 
     expect(wrapper.findAll('.photo-card').length).toBe(1);
   });
+
+  it('点击投票展开创建面板，完成投票后可无图发布帖子', async () => {
+    const wrapper = mountModal();
+
+    await wrapper.find('.composer-tool-btn--poll').trigger('click');
+    expect(wrapper.find('.poll-composer-card').exists()).toBe(true);
+
+    // 校验空题干/空选项错误提示
+    await wrapper.find('.poll-composer-card__btn--done').trigger('click');
+    expect(wrapper.find('.poll-composer-card__error').exists()).toBe(true);
+
+    await wrapper.find('input[aria-label="投票主题"]').setValue('晚上吃什么');
+    await wrapper.find('input[aria-label="选项1"]').setValue('学一瓦罐汤');
+    await wrapper.find('input[aria-label="选项2"]').setValue('留园麻辣烫');
+    await wrapper.find('.poll-composer-card__add').trigger('click');
+    await wrapper.find('input[aria-label="选项3"]').setValue('明湖小炒');
+    await wrapper.find('.poll-composer-card__btn--done').trigger('click');
+
+    expect(wrapper.find('.poll-composer-card').exists()).toBe(false);
+    expect(wrapper.find('.poll-summary-card').text()).toContain('晚上吃什么');
+    expect(wrapper.find('.poll-summary-card').text()).toContain('明湖小炒');
+
+    await wrapper.find('#post-title').setValue('晚饭投票');
+    await wrapper.find('#post-content').setValue('不想做选择了');
+    await wrapper.find('form').trigger('submit');
+    await flushPromises();
+
+    expect(createCommunityPost).toHaveBeenCalledWith({
+      clientRequestId: expect.any(String),
+      title: '晚饭投票',
+      content: '不想做选择了',
+      images: [],
+      poll: {
+        question: '晚上吃什么',
+        options: ['学一瓦罐汤', '留园麻辣烫', '明湖小炒'],
+      },
+    });
+    expect(wrapper.emitted('created')).toBeTruthy();
+  });
+
+  it('支持快捷插入表情到正文', async () => {
+    const wrapper = mountModal();
+    await wrapper.find('#post-content').setValue('真好吃');
+
+    const emojiBtn = wrapper
+      .findAll('.composer-tool-btn')
+      .find((b) => b.text().includes('表情'));
+    await emojiBtn.trigger('click');
+    expect(wrapper.find('.composer-emoji-drawer').exists()).toBe(true);
+
+    await wrapper.find('.composer-emoji-item').trigger('click');
+    expect(wrapper.find('#post-content').element.value.length).toBeGreaterThan(
+      '真好吃'.length,
+    );
+  });
 });

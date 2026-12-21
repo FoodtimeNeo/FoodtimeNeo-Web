@@ -17,5 +17,13 @@ describe('本机发帖草稿规则', () => {
       false,
     );
     expect(isBlankDraft({ title: '', content: '', images: [{}] })).toBe(false);
+    expect(
+      isBlankDraft({
+        title: '',
+        content: '',
+        images: [],
+        poll: { question: '午饭选哪个', options: ['', ''] },
+      }),
+    ).toBe(false);
   });
 });

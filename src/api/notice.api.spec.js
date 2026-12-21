@@ -21,6 +21,8 @@ import {
   createAdminNotice,
   updateAdminNotice,
   deleteAdminNotice,
+  recallAdminNotice,
+  fetchNoticeRolloutHealth,
 } from './notice.api.js';
 
 beforeEach(() => {
@@ -59,4 +61,9 @@ it('管理端公告走 /admin/notices 路径，写操作只发送标题与正文
     body: 'b2',
   });
   expect(api.delete).toHaveBeenCalledWith('/admin/notices/n%2F1');
+
+  await recallAdminNotice('n/1');
+  await fetchNoticeRolloutHealth();
+  expect(api.post).toHaveBeenCalledWith('/admin/notices/n%2F1/recall');
+  expect(api.get).toHaveBeenCalledWith('/admin/notices/rollout-health', {});
 });

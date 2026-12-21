@@ -2,6 +2,7 @@
 import { nextTick, onScopeDispose, ref, watch } from 'vue';
 import { formatTime } from '@/utils/recordLabels.js';
 import CommentLikeButton from './CommentLikeButton.vue';
+import LoadingState from '@/components/base/LoadingState.vue';
 
 const props = defineProps({
   review: { type: Object, required: true },
@@ -191,9 +192,12 @@ async function remove() {
       <p v-if="loadError" class="review-replies__message" role="alert">
         {{ loadError }}
       </p>
-      <p v-if="loading" class="review-replies__message" role="status">
-        正在加载回复…
-      </p>
+      <LoadingState
+        v-if="loading"
+        class="review-replies__message"
+        variant="inline"
+        message="正在加载回复…"
+      />
       <p
         v-if="loaded && !rows.length && !loading"
         class="review-replies__message"

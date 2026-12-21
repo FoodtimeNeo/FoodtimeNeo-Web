@@ -4,6 +4,7 @@ import PublisherDetails from '@/components/base/PublisherDetails.vue';
 import MediaImage from '@/components/base/MediaImage.vue';
 import AiVerdict from '@/components/base/AiVerdict.vue';
 import CommunityImageViewer from '@/components/community/CommunityImageViewer.vue';
+import CommunityPostPoll from '@/components/community/CommunityPostPoll.vue';
 import { formatPrice } from '@/utils/mediaUrl.js';
 import { formatTime } from '@/utils/recordLabels.js';
 
@@ -52,6 +53,13 @@ const hasAi = computed(
           v-if="details.post.images?.length"
           :images="details.post.images"
           :alt="details.post.title"
+        />
+        <CommunityPostPoll
+          v-if="details.post.poll"
+          :post-id="details.post.id"
+          :poll="details.post.poll"
+          :post-status="details.post.status"
+          readonly
         />
         <template v-if="details.comment">
           <blockquote v-if="details.rootComment">

@@ -82,7 +82,12 @@ function formatDraftTime(value) {
 const draftLabel = computed(() => {
   const draft = draftSummary.value;
   if (!draft) return '';
-  return draft.title?.trim() || draft.content?.trim() || '未命名草稿';
+  return (
+    draft.title?.trim() ||
+    draft.content?.trim() ||
+    draft.pollQuestion?.trim() ||
+    '未命名草稿'
+  );
 });
 async function refreshDraftSummary() {
   const user = auth.user;
@@ -99,6 +104,8 @@ async function refreshDraftSummary() {
     draftSummary.value = {
       title: draft.title || '',
       content: draft.content || '',
+      pollQuestion: draft.poll?.question || '',
+      hasPoll: Boolean(draft.poll),
       images: draft.images?.length || 0,
       updatedAt: draft.updatedAt,
       bytes: (draft.images || []).reduce(
@@ -709,7 +716,10 @@ onUnmounted(() => {
         <strong>本机草稿：{{ draftLabel }}</strong>
         <span>
           {{ formatDraftTime(draftSummary.updatedAt) }} ·
-          {{ draftSummary.images }} 张图 · {{ formatBytes(draftSummary.bytes) }}
+          {{ draftSummary.images }} 张图<template v-if="draftSummary.hasPoll">
+            · 含投票</template
+          >
+          · {{ formatBytes(draftSummary.bytes) }}
         </span>
       </div>
       <div class="community-draft__actions">

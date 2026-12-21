@@ -290,7 +290,11 @@ http.interceptors.response.use(
     if (apiError.status === 401 && !error.config?.skipUnauthorized) {
       invalidateSession();
       unauthorizedHandler?.();
-    } else if (apiError.status === 403 && apiError.bizCode !== 'CSRF_INVALID')
+    } else if (
+      apiError.status === 403 &&
+      apiError.bizCode !== 'CSRF_INVALID' &&
+      !error.config?.skipForbidden
+    )
       forbiddenHandler?.(apiError);
     // 写请求不自动重试，避免超时后重复写入。
     return Promise.reject(apiError);

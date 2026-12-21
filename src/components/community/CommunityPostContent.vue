@@ -1,5 +1,5 @@
 <script setup>
-import { nextTick, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAuthStore } from '@/store/useAuthStore.js';
 import { useBrowsingHistoryStore } from '@/store/useBrowsingHistoryStore.js';
@@ -25,6 +25,8 @@ import ReportButton from '@/components/base/ReportButton.vue';
 import DishLink from '@/components/canteen/DishLink.vue';
 import CommunityPinManager from './CommunityPinManager.vue';
 import CommunityPostEdit from './CommunityPostEdit.vue';
+import CommunityPostPoll from './CommunityPostPoll.vue';
+import LoadingState from '@/components/base/LoadingState.vue';
 import { shareCommunityPost } from '@/composables/usePostShare.js';
 import { safeMediaUrl } from '@/utils/mediaUrl.js';
 
@@ -211,6 +213,13 @@ function handleShare() {
   return shareCommunityPost(post.value?.id);
 }
 
+const hasImages = computed(() => Boolean(post.value?.images?.length));
+
+function onPollVoted(updatedPoll) {
+  if (!post.value || !updatedPoll) return;
+  post.value = { ...post.value, poll: updatedPoll };
+}
+
 function onReplyTargetChange(targetData) {
   replyTarget.value = targetData;
   nextTick(() => {
@@ -294,14 +303,15 @@ function formatPostTime(isoString) {
       {{ error }}
       <button type="button" class="btn-retry" @click="load">重试</button>
     </p>
-    <div v-else-if="loading && !post" role="status" class="state-loading">
-      <div class="loading-spinner"></div>
-      <span>食记加载中…</span>
-    </div>
+    <LoadingState
+      v-else-if="loading && !post"
+      variant="detail"
+      message="食记加载中…"
+    />
     <article
       v-if="post && !error"
       class="community-post-content"
-      :class="{ 'is-modal-layout': isModal }"
+      :class="{ 'is-modal-layout': isModal, 'is-no-media': !hasImages }"
     >
       <!-- 移动端顶部常驻导航栏（<= 768px） -->
       <header class="redbook-mobile-header">
@@ -315,16 +325,35 @@ function formatPostTime(isoString) {
           <AppIcon name="chevronLeft" class="mobile-header-btn__icon" />
         </button>
         <div class="mobile-header-author">
-          <img
-            v-if="safeMediaUrl(post.author?.avatar)"
-            :src="safeMediaUrl(post.author.avatar)"
-            :alt="post.author.name"
-            referrerpolicy="no-referrer"
-            class="mobile-author-avatar"
-          />
-          <span v-else class="mobile-author-fallback">
-            {{ (post.author?.name || '饭')[0] }}
-          </span>
+          <RouterLink
+            v-if="post.userId"
+            class="mobile-author-avatar-link"
+            :to="{ name: 'communityAuthor', params: { userId: post.userId } }"
+            :aria-label="`查看 ${post.author?.name || '同学'} 的主页`"
+          >
+            <img
+              v-if="safeMediaUrl(post.author?.avatar)"
+              :src="safeMediaUrl(post.author.avatar)"
+              :alt="post.author.name"
+              referrerpolicy="no-referrer"
+              class="mobile-author-avatar"
+            />
+            <span v-else class="mobile-author-fallback">
+              {{ (post.author?.name || '饭')[0] }}
+            </span>
+          </RouterLink>
+          <template v-else>
+            <img
+              v-if="safeMediaUrl(post.author?.avatar)"
+              :src="safeMediaUrl(post.author.avatar)"
+              :alt="post.author.name"
+              referrerpolicy="no-referrer"
+              class="mobile-author-avatar"
+            />
+            <span v-else class="mobile-author-fallback">
+              {{ (post.author?.name || '饭')[0] }}
+            </span>
+          </template>
           <RouterLink
             v-if="post.userId"
             class="mobile-author-name"
@@ -385,7 +414,7 @@ function formatPostTime(isoString) {
       </header>
 
       <!-- 左侧：媒体展示区（大图轮播） -->
-      <div class="post-media">
+      <div v-if="hasImages" class="post-media">
         <CommunityImageViewer :images="post.images || []" :alt="post.title">
           <template #context="{ close }">
             <CommunityPhotoContext
@@ -409,7 +438,24 @@ function formatPostTime(isoString) {
       <div class="post-copy">
         <!-- PC 端作者栏 -->
         <header class="redbook-author-bar">
-          <div class="author-avatar-wrap">
+          <RouterLink
+            v-if="post.userId"
+            class="author-avatar-wrap"
+            :to="{ name: 'communityAuthor', params: { userId: post.userId } }"
+            :aria-label="`查看 ${post.author?.name || '同学'} 的主页`"
+          >
+            <img
+              v-if="safeMediaUrl(post.author?.avatar)"
+              :src="safeMediaUrl(post.author.avatar)"
+              :alt="post.author.name"
+              referrerpolicy="no-referrer"
+              class="author-avatar"
+            />
+            <span v-else class="author-avatar-fallback">
+              {{ (post.author?.name || '同').slice(0, 1) }}
+            </span>
+          </RouterLink>
+          <div v-else class="author-avatar-wrap">
             <img
               v-if="safeMediaUrl(post.author?.avatar)"
               :src="safeMediaUrl(post.author.avatar)"
@@ -498,6 +544,13 @@ function formatPostTime(isoString) {
             修改于 {{ formatPostTime(post.editedAt) }}
           </p>
           <p class="post-body">{{ post.content }}</p>
+          <CommunityPostPoll
+            v-if="post.poll"
+            :post-id="post.id"
+            :poll="post.poll"
+            :post-status="post.status"
+            @voted="onPollVoted"
+          />
           <DishLink
             v-if="post.linkedDish"
             :dish="post.linkedDish"
@@ -692,6 +745,19 @@ function formatPostTime(isoString) {
   &.is-modal-layout {
     height: 100%;
     max-height: min(88vh, 860px);
+  }
+
+  &.is-no-media {
+    grid-template-columns: minmax(0, 760px);
+    justify-content: center;
+
+    .post-copy {
+      border-left: 0;
+    }
+  }
+
+  :deep(.community-poll) {
+    margin-bottom: 16px;
   }
 }
 
@@ -1099,6 +1165,12 @@ function formatPostTime(isoString) {
       display: flex;
       align-items: center;
       gap: 8px;
+    }
+
+    .mobile-author-avatar-link {
+      display: inline-flex;
+      text-decoration: none;
+      color: inherit;
     }
 
     .mobile-author-avatar {

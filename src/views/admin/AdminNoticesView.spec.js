@@ -4,8 +4,15 @@ const api = vi.hoisted(() => ({
   searchAdminNotices: vi.fn(),
   saveNoticeMarkdown: vi.fn(),
   saveNoticeSchedule: vi.fn(),
+  recallAdminNotice: vi.fn(),
+  fetchNoticeRolloutHealth: vi.fn(),
 }));
 vi.mock('@/api/notice.api.js', () => api);
+const box = vi.hoisted(() => ({ confirm: vi.fn() }));
+vi.mock('element-plus', async (importOriginal) => ({
+  ...(await importOriginal()),
+  ElMessageBox: box,
+}));
 import AdminNoticesView from './AdminNoticesView.vue';
 const row = {
   id: 'n1',
@@ -23,9 +30,17 @@ const button = (view, text) =>
   view.findAll('button').find((b) => b.text() === text);
 beforeEach(() => {
   vi.resetAllMocks();
+  box.confirm.mockResolvedValue(true);
   api.searchAdminNotices.mockResolvedValue({ items: [row], total: 30 });
   api.saveNoticeMarkdown.mockResolvedValue(row);
   api.saveNoticeSchedule.mockResolvedValue(row);
+  api.recallAdminNotice.mockResolvedValue({ ...row, status: 'recalled' });
+  api.fetchNoticeRolloutHealth.mockResolvedValue({
+    cpuLoad: 0.12,
+    memoryRatio: 0.34,
+    activeConnections: 5,
+    loadLevel: 'LOW',
+  });
 });
 it('草稿不发布、不启用弹窗，内容与完整排期一起提交', async () => {
   const view = mount(AdminNoticesView);
@@ -120,5 +135,15 @@ it('较早的搜索响应不会覆盖较新的结果', async () => {
   await flushPromises();
   expect(view.text()).toContain('没有匹配的公告');
   expect(view.findAll('article')).toHaveLength(0);
+  view.unmount();
+});
+
+it('管理员支持点击撤回公告并显示服务器渐进推送负载指标', async () => {
+  const view = mount(AdminNoticesView);
+  await flushPromises();
+  expect(view.text()).toContain('低负载');
+  await button(view, '撤回公告').trigger('click');
+  await flushPromises();
+  expect(api.recallAdminNotice).toHaveBeenCalledWith('n1');
   view.unmount();
 });

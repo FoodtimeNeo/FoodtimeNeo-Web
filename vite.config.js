@@ -129,6 +129,7 @@ export default defineConfig(({ mode }) => {
           target: proxyTarget,
           changeOrigin: true,
           secure: true,
+          ws: true,
           agent: createProxyAgent(proxyTarget),
           configure: (proxy) => {
             proxy.on('proxyRes', (proxyRes) => {

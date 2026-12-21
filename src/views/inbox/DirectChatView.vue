@@ -8,6 +8,7 @@ import {
   ref,
   watch,
 } from 'vue';
+import { getActivePinia } from 'pinia';
 import { useRoute, useRouter } from 'vue-router';
 import { ElDialog, ElMessage, ElMessageBox } from 'element-plus';
 import {
@@ -19,7 +20,9 @@ import {
 } from '@/api/directMessage.api.js';
 import { fetchBlockState, setUserBlock } from '@/api/safety.api.js';
 import { useAuthStore } from '@/store/useAuthStore.js';
+import { useInboxStore } from '@/store/useInboxStore.js';
 import { useAppShell } from '@/composables/useAppShell.js';
+import { sharedDirectMessageSocket } from '@/services/directMessageSocket.js';
 import { formatTime } from '@/utils/recordLabels.js';
 import AppIcon from '@/components/base/AppIcon.vue';
 import MediaImage from '@/components/base/MediaImage.vue';
@@ -28,10 +31,62 @@ import ErrorState from '@/components/base/ErrorState.vue';
 import ReportButton from '@/components/base/ReportButton.vue';
 
 const TIME_GROUP_GAP_MS = 5 * 60 * 1000;
+const QUICK_EMOJIS = [
+  '😋',
+  '🤤',
+  '🍲',
+  '🍜',
+  '🍚',
+  '🥟',
+  '🍗',
+  '🧋',
+  '☕',
+  '🔥',
+  '❤️',
+  '👍',
+  '✨',
+  '🎉',
+  '🙏',
+];
+const ICEBREAKERS = [
+  {
+    key: 'treasure',
+    tone: 'is-warm',
+    badge: '口碑推荐',
+    title: '宝藏窗口问问',
+    desc: '最近哪个食堂窗口最惊艳，有没有闭眼冲的菜？',
+    text: '最近哪个食堂窗口最惊艳，有没有闭眼冲的菜？',
+  },
+  {
+    key: 'today',
+    tone: 'is-stone',
+    badge: '干饭灵感',
+    title: '今天吃点啥',
+    desc: '今天正纠结吃什么，求推荐一道你吃过最香的菜～',
+    text: '今天正纠结吃什么，求推荐一道你吃过最香的菜～',
+  },
+  {
+    key: 'buddy',
+    tone: 'is-slate',
+    badge: '约饭搭子',
+    title: '拼饭一起吃',
+    desc: '待会儿方不方便一起去食堂干饭，或者互相探探新窗口？',
+    text: '待会儿方不方便一起去食堂干饭，或者互相探探新窗口？',
+  },
+  {
+    key: 'taste',
+    tone: 'is-sage',
+    badge: '真实测评',
+    title: '口味与分量',
+    desc: '想问下你分享过的那道菜分量足不足、偏甜还是偏辣呀？',
+    text: '想问下你分享过的那道菜分量足不足、偏甜还是偏辣呀？',
+  },
+];
 
 const route = useRoute();
 const router = useRouter();
 const auth = useAuthStore();
+const inbox = getActivePinia() ? useInboxStore() : null;
 const { isMobileApp } = useAppShell();
 const refreshInbox = inject('refreshInbox', () => {});
 const conversationId = String(route.params.conversationId || '');
@@ -51,11 +106,14 @@ const editingBlock = ref(false);
 const selectedMessage = ref(null);
 const actionsOpen = ref(false);
 const menuOpen = ref(false);
+const emojiOpen = ref(false);
+const promptsOpen = ref(false);
+const wsStatus = ref(sharedDirectMessageSocket.status());
 let pressTimer;
 let pressOrigin;
-let pollTimer;
-let polling = false;
+let syncing = false;
 let disposed = false;
+let unsubscribeWs = () => {};
 
 const other = computed(() => conversation.value?.other || null);
 const otherInitial = computed(
@@ -67,20 +125,56 @@ const selfInitial = computed(
 const canSend = computed(
   () => draft.value.trim().length > 0 && !sending.value && !blocked.value,
 );
+const connectionCaption = computed(() => {
+  if (wsStatus.value === 'connected') {
+    return 'WebSocket 双向实时连接中 · 按发送时间排序';
+  }
+  if (wsStatus.value === 'connecting' || wsStatus.value === 'reconnecting') {
+    return '正在建立实时连接（发送自动回退 HTTPS）';
+  }
+  return '实时通道待命 · 长按或右键消息可复制与举报';
+});
 
 function isMine(message) {
   return message.senderId === auth.user?.id;
 }
 
-function parseTimestamp(value) {
-  if (!value) return NaN;
-  const ms = Date.parse(value);
-  return Number.isFinite(ms) ? ms : NaN;
+function messageTimestampMs(message) {
+  const numeric = Number(message?.sentAtMs);
+  if (Number.isFinite(numeric) && numeric > 0) return numeric;
+  if (message?.createdAt) {
+    const parsed = Date.parse(message.createdAt);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return 0;
 }
 
-function formatChatDivider(value) {
-  const ms = parseTimestamp(value);
-  if (!Number.isFinite(ms)) return formatTime(value);
+function mergeAndSortMessages(incoming) {
+  const merged = new Map();
+  for (const item of messages.value) {
+    if (item?.id) merged.set(item.id, item);
+  }
+  for (const item of incoming) {
+    if (item?.id) merged.set(item.id, item);
+  }
+  return Array.from(merged.values()).sort((a, b) => {
+    const diff = messageTimestampMs(a) - messageTimestampMs(b);
+    return diff !== 0 ? diff : String(a.id).localeCompare(String(b.id));
+  });
+}
+
+function formatClockTime(message) {
+  const ms = messageTimestampMs(message);
+  if (!ms) return '';
+  const date = new Date(ms);
+  const hh = String(date.getHours()).padStart(2, '0');
+  const mm = String(date.getMinutes()).padStart(2, '0');
+  return `${hh}:${mm}`;
+}
+
+function formatChatDivider(message) {
+  const ms = messageTimestampMs(message);
+  if (!ms) return formatTime(message?.createdAt);
   const date = new Date(ms);
   const now = new Date();
   const hh = String(date.getHours()).padStart(2, '0');
@@ -107,21 +201,19 @@ function formatChatDivider(value) {
 const timeline = computed(() => {
   const rows = [];
   let prev = null;
-  let prevMs = NaN;
+  let prevMs = 0;
   for (const message of messages.value) {
-    const ms = parseTimestamp(message.createdAt);
+    const ms = messageTimestampMs(message);
     const gapExceeded =
-      !prev ||
-      !Number.isFinite(ms) ||
-      !Number.isFinite(prevMs) ||
-      ms - prevMs >= TIME_GROUP_GAP_MS;
+      !prev || ms <= 0 || prevMs <= 0 || ms - prevMs >= TIME_GROUP_GAP_MS;
     const sameSender =
       Boolean(prev) && !gapExceeded && prev.senderId === message.senderId;
     rows.push({
       message,
       mine: isMine(message),
-      showDivider: gapExceeded && Boolean(message.createdAt),
-      dividerLabel: gapExceeded ? formatChatDivider(message.createdAt) : '',
+      showDivider: gapExceeded && ms > 0,
+      dividerLabel: gapExceeded && ms > 0 ? formatChatDivider(message) : '',
+      timeLabel: formatClockTime(message),
       grouped: sameSender,
     });
     prev = message;
@@ -171,6 +263,28 @@ function handleComposerKeydown(event) {
   if (isMobileApp.value) return;
   event.preventDefault();
   void send();
+}
+
+function applyPromptText(text) {
+  draft.value = text;
+  emojiOpen.value = false;
+  promptsOpen.value = false;
+  void nextTick(() => {
+    resizeComposer();
+    inputRef.value?.focus();
+  });
+}
+
+function appendEmoji(emoji) {
+  const current = draft.value || '';
+  if (current.length + emoji.length <= 1000) {
+    draft.value = current + emoji;
+  }
+  emojiOpen.value = false;
+  void nextTick(() => {
+    resizeComposer();
+    inputRef.value?.focus();
+  });
 }
 
 function openMessageActions(message) {
@@ -227,7 +341,7 @@ async function load({ quiet = false } = {}) {
       const state = await fetchBlockState(detail.other.id).catch(() => null);
       if (state) blocked.value = state.blocked;
     }
-    messages.value = page.items;
+    messages.value = mergeAndSortMessages(page.items);
     olderCursor.value = page.nextCursor;
     await markRead();
     await nextTick();
@@ -241,7 +355,9 @@ async function load({ quiet = false } = {}) {
 
 async function markRead() {
   try {
-    await markConversationRead(conversationId);
+    if (!sharedDirectMessageSocket.markRead(conversationId)) {
+      await markConversationRead(conversationId);
+    }
     if (!disposed) refreshInbox();
   } catch {
     /* 已读失败不影响阅读，下次进入会重试。 */
@@ -260,7 +376,7 @@ async function loadOlder() {
     const page = await fetchConversationMessages(conversationId, {
       cursor: olderCursor.value,
     });
-    messages.value = [...page.items, ...messages.value];
+    messages.value = mergeAndSortMessages(page.items);
     olderCursor.value = page.nextCursor;
   } catch (failure) {
     actionError.value = failure.message || '更早的消息加载失败';
@@ -278,15 +394,31 @@ async function send() {
   }
   sending.value = true;
   actionError.value = '';
+  emojiOpen.value = false;
+  promptsOpen.value = false;
+  const clientRequestId = crypto.randomUUID();
   try {
-    const created = await sendDirectMessage(conversationId, {
-      content,
-      clientRequestId: crypto.randomUUID(),
-    });
-    draft.value = '';
-    if (!messages.value.some((item) => item.id === created.id)) {
-      messages.value = [...messages.value, created];
+    let created = null;
+    if (sharedDirectMessageSocket.isOpen()) {
+      try {
+        created = await sharedDirectMessageSocket.sendMessage({
+          conversationId,
+          content,
+          clientRequestId,
+        });
+      } catch (wsFailure) {
+        if (wsFailure?.code) throw wsFailure;
+        created = null;
+      }
     }
+    if (!created) {
+      created = await sendDirectMessage(conversationId, {
+        content,
+        clientRequestId,
+      });
+    }
+    draft.value = '';
+    messages.value = mergeAndSortMessages([created]);
     await nextTick();
     resizeComposer();
     scrollToBottom();
@@ -297,24 +429,25 @@ async function send() {
   }
 }
 
-async function poll() {
-  if (document.hidden || loading.value || polling || disposed) return;
-  polling = true;
+async function syncCatchUp() {
+  if (document.hidden || loading.value || syncing || disposed) return;
+  syncing = true;
   try {
     const page = await fetchConversationMessages(conversationId);
     if (disposed) return;
-    const known = new Set(messages.value.map((item) => item.id));
-    const incoming = page.items.filter((item) => !known.has(item.id));
-    if (incoming.length) {
-      messages.value = [...messages.value, ...incoming];
+    const prevCount = messages.value.length;
+    const sorted = mergeAndSortMessages(page.items);
+    const added = sorted.length > prevCount;
+    messages.value = sorted;
+    if (added) {
       await markRead();
       await nextTick();
       scrollToBottom();
     }
   } catch {
-    /* 轮询失败静默，保留当前消息。 */
+    /* 同步失败静默，保留当前消息。 */
   } finally {
-    polling = false;
+    syncing = false;
   }
 }
 
@@ -357,17 +490,48 @@ async function manageBlock() {
   }
 }
 
+function handleWsEvent(type, payload) {
+  if (disposed) return;
+  if (type === 'status') {
+    wsStatus.value = payload;
+    return;
+  }
+  if (type === 'connected') {
+    wsStatus.value = 'connected';
+    void syncCatchUp();
+    return;
+  }
+  if (type === 'message') {
+    const incoming = payload?.message;
+    if (!incoming || incoming.conversationId !== conversationId) return;
+    const known = messages.value.some((m) => m.id === incoming.id);
+    messages.value = mergeAndSortMessages([incoming]);
+    if (!known) {
+      if (incoming.senderId !== auth.user?.id) {
+        void markRead();
+      } else if (inbox) {
+        refreshInbox();
+      }
+      void nextTick().then(scrollToBottom);
+    }
+  }
+}
+
 onMounted(async () => {
+  unsubscribeWs = sharedDirectMessageSocket.subscribe(handleWsEvent);
+  if (auth.user?.id && typeof WebSocket === 'function') {
+    sharedDirectMessageSocket.start();
+  }
   await load();
   if (disposed) return;
-  pollTimer = window.setInterval(poll, 4000);
-  document.addEventListener('visibilitychange', poll);
+  document.addEventListener('visibilitychange', syncCatchUp);
 });
+
 onUnmounted(() => {
   cancelPress();
   disposed = true;
-  window.clearInterval(pollTimer);
-  document.removeEventListener('visibilitychange', poll);
+  unsubscribeWs();
+  document.removeEventListener('visibilitychange', syncCatchUp);
 });
 </script>
 
@@ -400,6 +564,11 @@ onUnmounted(() => {
         <span class="chat-page__peer-name">{{
           other?.displayName || '私信'
         }}</span>
+        <span
+          v-if="wsStatus === 'connected'"
+          class="chat-page__live-dot"
+          title="WebSocket 实时连接中"
+        ></span>
       </button>
       <button
         type="button"
@@ -412,33 +581,37 @@ onUnmounted(() => {
       </button>
     </header>
 
-    <!-- 桌面端返回与紧凑单行聊天顶栏 -->
     <template v-else>
-      <button
-        type="button"
-        class="chat-page__back"
-        @click="router.push({ name: 'inboxView', query: { tab: 'chats' } })"
-      >
-        <AppIcon name="arrowLeft" class="chat-page__back-icon" />
-        <span>返回信箱</span>
-      </button>
-    </template>
-
-    <LoadingState v-if="loading" />
-    <ErrorState v-else-if="error" :description="error" @retry="load" />
-    <template v-else>
-      <header v-if="!isMobileApp" class="chat-page__head">
-        <span class="chat-page__avatar">
-          <MediaImage
-            compact
-            :src="other?.avatarUrl || ''"
-            :alt="other?.displayName || '对方'"
-            :empty="otherInitial"
-          />
-        </span>
-        <div class="chat-page__head-copy">
-          <h1>{{ other?.displayName || '私信' }}</h1>
-        </div>
+      <header class="chat-page__head">
+        <button
+          type="button"
+          class="chat-page__head-back"
+          aria-label="返回信箱"
+          @click="router.push({ name: 'inboxView', query: { tab: 'chats' } })"
+        >
+          <AppIcon name="chevronLeft" />
+        </button>
+        <button
+          type="button"
+          class="chat-page__head-peer"
+          :disabled="!other?.id"
+          @click="openAuthorProfile"
+        >
+          <span class="chat-page__avatar">
+            <MediaImage
+              compact
+              :src="other?.avatarUrl || ''"
+              :alt="other?.displayName || '对方'"
+              :empty="otherInitial"
+            />
+          </span>
+          <span class="chat-page__head-copy">
+            <h1>{{ other?.displayName || '私信' }}</h1>
+            <small class="chat-page__head-status">{{
+              wsStatus === 'connected' ? '实时在线' : '按时间顺序显示'
+            }}</small>
+          </span>
+        </button>
         <div class="chat-page__controls">
           <button type="button" :disabled="editingBlock" @click="manageBlock">
             {{ blocked ? '解除拉黑' : '拉黑管理' }}
@@ -452,7 +625,11 @@ onUnmounted(() => {
           </button>
         </div>
       </header>
+    </template>
 
+    <LoadingState v-if="loading" />
+    <ErrorState v-else-if="error" :description="error" @retry="load" />
+    <template v-else>
       <div ref="listRef" class="chat-page__list" aria-live="polite">
         <button
           v-if="olderCursor"
@@ -464,8 +641,35 @@ onUnmounted(() => {
           {{ loadingOlder ? '加载中…' : '查看更早消息' }}
         </button>
 
-        <div v-if="!messages.length" class="chat-page__empty">
-          <p>发一句问候，聊聊今天吃什么吧～</p>
+        <!-- 小红书风空会话欢迎与校园干饭快捷破冰区（发出第一条消息后自动隐藏） -->
+        <div v-if="!messages.length" class="chat-welcome">
+          <div class="chat-welcome__avatar">
+            <MediaImage
+              compact
+              :src="other?.avatarUrl || ''"
+              :alt="other?.displayName || '对方'"
+              :empty="otherInitial"
+            />
+          </div>
+          <p class="chat-welcome__intro">
+            你好，我是
+            <strong>{{ other?.displayName || '同学' }}</strong
+            >。买饭纠结、想探新窗口或找饭搭子，都可以发句消息聊聊～
+          </p>
+          <div class="chat-welcome__grid">
+            <button
+              v-for="item in ICEBREAKERS"
+              :key="item.key"
+              type="button"
+              class="chat-welcome__card"
+              :class="item.tone"
+              @click="applyPromptText(item.text)"
+            >
+              <span class="chat-welcome__badge">{{ item.badge }}</span>
+              <strong>{{ item.title }}</strong>
+              <span>{{ item.desc }}</span>
+            </button>
+          </div>
         </div>
 
         <template v-for="entry in timeline" :key="entry.message.id">
@@ -493,22 +697,30 @@ onUnmounted(() => {
                 :empty="entry.mine ? selfInitial : otherInitial"
               />
             </span>
-            <article
-              class="chat-page__message"
-              :class="{ 'is-mine': entry.mine }"
-              tabindex="0"
-              aria-haspopup="dialog"
-              @contextmenu.prevent="openMessageActions(entry.message)"
-              @keydown.enter.prevent="openMessageActions(entry.message)"
-              @keydown.shift.f10.prevent="openMessageActions(entry.message)"
-              @pointerdown="startPress($event, entry.message)"
-              @pointermove="movePress"
-              @pointerup="cancelPress"
-              @pointercancel="cancelPress"
-              @pointerleave="cancelPress"
-            >
-              <p>{{ entry.message.content }}</p>
-            </article>
+            <div class="chat-page__msg-col" :class="{ 'is-mine': entry.mine }">
+              <article
+                class="chat-page__message"
+                :class="{ 'is-mine': entry.mine }"
+                tabindex="0"
+                aria-haspopup="dialog"
+                @contextmenu.prevent="openMessageActions(entry.message)"
+                @keydown.enter.prevent="openMessageActions(entry.message)"
+                @keydown.shift.f10.prevent="openMessageActions(entry.message)"
+                @pointerdown="startPress($event, entry.message)"
+                @pointermove="movePress"
+                @pointerup="cancelPress"
+                @pointercancel="cancelPress"
+                @pointerleave="cancelPress"
+              >
+                <p>{{ entry.message.content }}</p>
+              </article>
+              <time
+                v-if="entry.timeLabel"
+                class="chat-page__msg-time"
+                :datetime="entry.message.createdAt || undefined"
+                >{{ entry.timeLabel }}</time
+              >
+            </div>
           </div>
         </template>
       </div>
@@ -523,25 +735,88 @@ onUnmounted(() => {
           解除拉黑
         </button>
       </div>
-      <form v-else class="chat-page__composer" @submit.prevent="send">
-        <textarea
-          ref="inputRef"
-          v-model="draft"
-          maxlength="1000"
-          rows="1"
-          placeholder="发消息…"
-          aria-label="私信内容"
-          @keydown="handleComposerKeydown"
-        ></textarea>
-        <button
-          type="submit"
-          class="chat-page__send"
-          :class="{ 'is-ready': canSend }"
-          :disabled="!canSend"
+      <div v-else class="chat-page__dock">
+        <div
+          v-if="emojiOpen"
+          class="chat-popover"
+          role="group"
+          aria-label="快捷表情"
         >
-          {{ sending ? '发送中' : '发送' }}
-        </button>
-      </form>
+          <button
+            v-for="emoji in QUICK_EMOJIS"
+            :key="emoji"
+            type="button"
+            class="chat-popover__emoji"
+            @click="appendEmoji(emoji)"
+          >
+            {{ emoji }}
+          </button>
+        </div>
+        <div
+          v-else-if="promptsOpen"
+          class="chat-popover chat-popover--prompts"
+          role="group"
+          aria-label="快捷话题"
+        >
+          <button
+            v-for="item in ICEBREAKERS"
+            :key="item.key"
+            type="button"
+            class="chat-popover__prompt"
+            @click="applyPromptText(item.text)"
+          >
+            <strong>{{ item.title }}</strong>
+            <span>{{ item.desc }}</span>
+          </button>
+        </div>
+
+        <form class="chat-page__composer" @submit.prevent="send">
+          <div class="chat-page__capsule">
+            <button
+              type="button"
+              class="chat-page__capsule-icon"
+              :class="{ 'is-active': emojiOpen }"
+              aria-label="表情"
+              @click="
+                emojiOpen = !emojiOpen;
+                promptsOpen = false;
+              "
+            >
+              <AppIcon name="smile" />
+            </button>
+            <textarea
+              ref="inputRef"
+              v-model="draft"
+              maxlength="1000"
+              rows="1"
+              placeholder="发消息…"
+              aria-label="私信内容"
+              @keydown="handleComposerKeydown"
+            ></textarea>
+            <button
+              type="button"
+              class="chat-page__capsule-icon"
+              :class="{ 'is-active': promptsOpen }"
+              aria-label="快捷话题"
+              @click="
+                promptsOpen = !promptsOpen;
+                emojiOpen = false;
+              "
+            >
+              <AppIcon name="plus" />
+            </button>
+            <button
+              type="submit"
+              class="chat-page__send"
+              :class="{ 'is-ready': canSend }"
+              :disabled="!canSend"
+            >
+              {{ sending ? '发送中' : '发送' }}
+            </button>
+          </div>
+          <p class="chat-page__hint">{{ connectionCaption }}</p>
+        </form>
+      </div>
     </template>
 
     <!-- 移动端右上角「⋯」底部操作抽屉 -->
@@ -626,48 +901,55 @@ onUnmounted(() => {
 .chat-page {
   display: flex;
   max-width: 780px;
-  min-height: 74vh;
-  margin: 16px auto;
+  min-height: 76vh;
+  margin: 12px auto;
   flex-direction: column;
-  padding: 0 12px 16px;
+  padding: 0 12px 12px;
 }
 
-.chat-page__back {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  align-self: flex-start;
-  margin-bottom: 10px;
-  padding: 4px 0;
-  border: none;
-  background: none;
-  color: var(--ft-color-primary);
-  font-weight: 700;
-  line-height: 1.2;
-  cursor: pointer;
-}
-
-.chat-page__back-icon {
-  width: 15px;
-  height: 15px;
-}
-
-/* 桌面端单行清爽会话栏 */
+/* 小红书风无边框顶部栏 */
 .chat-page__head {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 12px 16px;
-  border: 1px solid var(--ft-border-subtle);
-  border-bottom: 0;
-  border-radius: 16px 16px 0 0;
-  background: var(--zine-paper-card);
+  gap: 8px;
+  padding: 10px 6px 12px;
+}
+
+.chat-page__head-back {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ft-color-text);
+  cursor: pointer;
+}
+
+.chat-page__head-back :deep(svg) {
+  width: 22px;
+  height: 22px;
+}
+
+.chat-page__head-peer {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  padding: 2px 4px;
+  text-align: left;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
 }
 
 .chat-page__avatar {
-  flex: 0 0 38px;
-  width: 38px;
-  height: 38px;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
   overflow: hidden;
   border: 1px solid var(--ft-border-subtle);
   border-radius: 50%;
@@ -680,17 +962,23 @@ onUnmounted(() => {
 }
 
 .chat-page__head-copy {
-  flex: 1;
+  display: grid;
+  gap: 1px;
   min-width: 0;
 }
 
 .chat-page__head h1 {
   margin: 0;
-  font-size: 17px;
+  font-size: 16.5px;
   font-weight: 800;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.chat-page__head-status {
+  font-size: 11px;
+  color: var(--ft-color-text-muted);
 }
 
 .chat-page__controls {
@@ -706,7 +994,7 @@ onUnmounted(() => {
   border-radius: 999px;
   background: var(--zine-paper-card-alt);
   color: var(--ft-color-text-muted);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
   cursor: pointer;
   transition:
@@ -719,17 +1007,19 @@ onUnmounted(() => {
   color: var(--ft-color-primary);
 }
 
-/* 柔和聊天气泡画布 */
+/* 干净沉浸聊天画布 */
 .chat-page__list {
   display: flex;
-  min-height: 380px;
-  max-height: 60vh;
+  min-height: 400px;
+  max-height: 64vh;
   flex: 1;
   flex-direction: column;
   overflow-y: auto;
-  padding: 16px 14px 18px;
+  padding: 16px 14px 20px;
+  border-radius: 20px 20px 0 0;
+  background: var(--ft-color-bg-soft);
   border: 1px solid var(--ft-border-subtle);
-  background: var(--zine-paper-card-alt);
+  border-bottom: 0;
   overscroll-behavior: contain;
 }
 
@@ -746,21 +1036,115 @@ onUnmounted(() => {
   cursor: pointer;
 }
 
-.chat-page__empty {
+/* 小红书风欢迎区 + 2x2 校园破冰卡片 */
+.chat-welcome {
+  display: grid;
+  gap: 14px;
+  max-width: 520px;
+  width: 100%;
   margin: auto;
-  text-align: center;
-  color: var(--ft-color-text-muted);
-  font-size: 13.5px;
+  padding: 14px 4px;
 }
 
-.chat-page__empty p {
+.chat-welcome__avatar {
+  width: 52px;
+  height: 52px;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1px solid var(--ft-border-subtle);
+  background: var(--zine-paper-card);
+  box-shadow: var(--ft-shadow-card);
+}
+
+.chat-welcome__avatar :deep(.media-image) {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.chat-welcome__intro {
   margin: 0;
-  padding: 8px 16px;
-  border-radius: 999px;
-  background: rgb(var(--ft-overlay-paper-rgb) / 72%);
+  font-size: 15.5px;
+  line-height: 1.55;
+  color: var(--ft-color-text);
 }
 
-/* 居中轻时间分割线（同 5 分钟自动聚合，不在气泡内重复刷时间） */
+.chat-welcome__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.chat-welcome__card {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  padding: 14px 14px 16px;
+  border: 1px solid var(--ft-border-subtle);
+  border-radius: 18px;
+  text-align: left;
+  cursor: pointer;
+  background: var(--zine-paper-card);
+  color: var(--ft-color-text);
+  transition: transform var(--ft-transition-fast);
+}
+
+.chat-welcome__card:hover {
+  transform: translateY(-1px);
+  border-color: var(--ft-border-control);
+}
+
+.chat-welcome__card.is-warm {
+  background: linear-gradient(155deg, #fce7a8 0%, #f5d882 100%);
+  color: #3a2418;
+  border-color: transparent;
+}
+
+.chat-welcome__card.is-stone {
+  background: var(--zine-paper-card);
+}
+
+.chat-welcome__card.is-slate {
+  background: linear-gradient(
+    155deg,
+    rgb(63 114 145 / 14%) 0%,
+    var(--zine-paper-card) 88%
+  );
+}
+
+.chat-welcome__card.is-sage {
+  background: linear-gradient(
+    155deg,
+    rgb(91 122 58 / 18%) 0%,
+    var(--zine-paper-card) 88%
+  );
+}
+
+:global(html[data-theme='dark']) .chat-welcome__card.is-warm {
+  background: linear-gradient(155deg, #745d28 0%, #4e3f1c 100%);
+  color: #fff6dc;
+}
+
+.chat-welcome__badge {
+  font-size: 11px;
+  font-weight: 700;
+  opacity: 0.72;
+}
+
+.chat-welcome__card strong {
+  font-size: 14.5px;
+  font-weight: 800;
+}
+
+.chat-welcome__card span:last-child {
+  font-size: 12px;
+  line-height: 1.45;
+  opacity: 0.78;
+}
+
+/* 居中时间分割 */
 .chat-page__time-divider {
   display: flex;
   justify-content: center;
@@ -784,7 +1168,7 @@ onUnmounted(() => {
   background: rgb(255 250 240 / 8%);
 }
 
-/* 聊天气泡行：外侧头像 + 气泡 */
+/* 气泡行与独立消息时间戳 */
 .chat-page__row {
   display: flex;
   align-items: flex-start;
@@ -806,9 +1190,9 @@ onUnmounted(() => {
 }
 
 .chat-page__msg-avatar {
-  flex: 0 0 36px;
-  width: 36px;
-  height: 36px;
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
   overflow: hidden;
   border: 1px solid var(--ft-border-subtle);
@@ -825,15 +1209,26 @@ onUnmounted(() => {
   width: 100%;
   height: 100%;
   min-height: 0;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 700;
 }
 
+.chat-page__msg-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  max-width: min(76%, 460px);
+  gap: 3px;
+}
+
+.chat-page__msg-col.is-mine {
+  align-items: flex-end;
+}
+
 .chat-page__message {
-  max-width: min(74%, 440px);
   padding: 10px 14px;
   border: 1px solid var(--ft-border-subtle);
-  border-radius: 4px 16px 16px 16px;
+  border-radius: 6px 18px 18px 18px;
   background: var(--zine-paper-card);
   color: var(--ft-color-text);
   box-shadow: 0 1px 2px rgb(58 36 24 / 6%);
@@ -847,7 +1242,7 @@ onUnmounted(() => {
 
 .chat-page__message.is-mine {
   border-color: transparent;
-  border-radius: 16px 4px 16px 16px;
+  border-radius: 18px 6px 18px 18px;
   background: var(--ft-color-primary);
   color: #fff;
   box-shadow: 0 1px 3px rgb(201 52 30 / 22%);
@@ -861,12 +1256,19 @@ onUnmounted(() => {
   white-space: pre-wrap;
 }
 
+.chat-page__msg-time {
+  padding: 0 4px;
+  font-size: 10.5px;
+  color: var(--ft-color-text-muted);
+  opacity: 0.78;
+}
+
 .chat-page__error {
   margin: 0;
   padding: 6px 14px;
   font-size: 12.5px;
   color: var(--ft-color-primary);
-  background: var(--zine-paper-card);
+  background: var(--ft-color-bg-soft);
   border-inline: 1px solid var(--ft-border-subtle);
 }
 
@@ -878,8 +1280,8 @@ onUnmounted(() => {
   padding: 12px 14px;
   border: 1px solid var(--ft-border-subtle);
   border-top: 0;
-  border-radius: 0 0 16px 16px;
-  background: var(--zine-paper-card);
+  border-radius: 0 0 20px 20px;
+  background: var(--ft-color-bg-soft);
   font-size: 13px;
   color: var(--ft-color-text-muted);
 }
@@ -896,29 +1298,123 @@ onUnmounted(() => {
   cursor: pointer;
 }
 
-/* 单行自适应胶囊输入栏 */
-.chat-page__composer {
-  display: flex;
-  align-items: flex-end;
-  gap: 8px;
-  padding: 10px 12px;
-  border: 1px solid var(--ft-border-subtle);
-  border-top: 1px solid var(--ft-border-subtle);
-  border-radius: 0 0 16px 16px;
-  background: var(--zine-paper-card);
+/* 底部小红书胶囊输入框 */
+.chat-page__dock {
+  position: relative;
 }
 
-.chat-page__composer textarea {
+.chat-popover {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 12px;
+  background: var(--zine-paper-card);
+  border-inline: 1px solid var(--ft-border-subtle);
+  border-top: 1px solid var(--ft-border-subtle);
+}
+
+.chat-popover__emoji {
+  width: 38px;
+  height: 38px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.chat-popover__emoji:hover {
+  background: var(--zine-paper-card-alt);
+}
+
+.chat-popover--prompts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.chat-popover__prompt {
+  display: grid;
+  gap: 3px;
+  padding: 9px 11px;
+  border: 1px solid var(--ft-border-subtle);
+  border-radius: 12px;
+  background: var(--zine-paper-card-alt);
+  text-align: left;
+  cursor: pointer;
+  color: var(--ft-color-text);
+}
+
+.chat-popover__prompt strong {
+  font-size: 12.5px;
+}
+
+.chat-popover__prompt span {
+  font-size: 11px;
+  color: var(--ft-color-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-page__composer {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px 10px;
+  border: 1px solid var(--ft-border-subtle);
+  border-top: 0;
+  border-radius: 0 0 20px 20px;
+  background: var(--ft-color-bg-soft);
+}
+
+.chat-page__capsule {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 5px 6px;
+  border: 1px solid var(--ft-border-control);
+  border-radius: 26px;
+  background: var(--zine-paper-card-alt);
+}
+
+.chat-page__capsule:focus-within {
+  border-color: var(--ft-color-primary);
+}
+
+.chat-page__capsule-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ft-color-text-muted);
+  cursor: pointer;
+}
+
+.chat-page__capsule-icon.is-active,
+.chat-page__capsule-icon:hover {
+  color: var(--ft-color-primary);
+  background: rgb(58 36 24 / 6%);
+}
+
+.chat-page__capsule-icon :deep(svg) {
+  width: 19px;
+  height: 19px;
+}
+
+.chat-page__capsule textarea {
   flex: 1;
   min-width: 0;
-  min-height: 38px;
+  min-height: 34px;
   max-height: 108px;
   box-sizing: border-box;
   resize: none;
-  padding: 8px 14px;
-  border: 1px solid var(--ft-border-control);
-  border-radius: 20px;
-  background: var(--zine-paper-card-alt);
+  padding: 6px 4px;
+  border: 0;
+  background: transparent;
   color: var(--ft-color-text);
   font: inherit;
   font-size: 15px;
@@ -927,26 +1423,24 @@ onUnmounted(() => {
   scrollbar-width: none;
 }
 
-.chat-page__composer textarea::-webkit-scrollbar {
-  display: none;
+.chat-page__capsule textarea:focus {
+  outline: none;
 }
 
-.chat-page__composer textarea:focus {
-  outline: none;
-  border-color: var(--ft-color-primary);
-  background: var(--zine-paper-card);
+.chat-page__capsule textarea::-webkit-scrollbar {
+  display: none;
 }
 
 .chat-page__send {
   flex: none;
-  height: 38px;
-  min-width: 66px;
-  padding: 0 16px;
+  height: 34px;
+  min-width: 56px;
+  padding: 0 14px;
   border: 0;
-  border-radius: 19px;
+  border-radius: 999px;
   background: var(--ft-border-control);
   color: var(--ft-color-text-muted);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 700;
   cursor: not-allowed;
   transition:
@@ -958,6 +1452,14 @@ onUnmounted(() => {
   background: var(--ft-color-primary);
   color: #fff;
   cursor: pointer;
+}
+
+.chat-page__hint {
+  margin: 0;
+  text-align: center;
+  font-size: 10.5px;
+  color: var(--ft-color-text-muted);
+  opacity: 0.72;
 }
 
 .chat-page__selected {
@@ -993,7 +1495,7 @@ onUnmounted(() => {
   cursor: pointer;
 }
 
-/* 移动 App 专属单行顶栏 + 全屏原生聊天布局 */
+/* 移动 App 专属单行顶栏 + 全屏小红书风格布局 */
 .chat-page__mobile-bar {
   flex: none;
   display: grid;
@@ -1002,10 +1504,7 @@ onUnmounted(() => {
   min-height: 50px;
   padding: var(--app-mobile-safe-top) max(6px, var(--app-mobile-safe-right)) 0
     max(6px, var(--app-mobile-safe-left));
-  border-bottom: 1px solid var(--ft-border-subtle);
-  background: rgb(var(--ft-overlay-paper-rgb) / 96%);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background: var(--ft-color-bg-soft);
 }
 
 .chat-page__nav-btn {
@@ -1071,12 +1570,21 @@ onUnmounted(() => {
   white-space: nowrap;
 }
 
+.chat-page__live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ft-color-accent);
+  flex: none;
+}
+
 .chat-page.is-mobile-app {
   max-width: none;
   min-height: 0;
   height: 100dvh;
   margin: 0;
   padding: 0;
+  background: var(--ft-color-bg-soft);
 }
 
 .chat-page.is-mobile-app .chat-page__list {
@@ -1084,7 +1592,8 @@ onUnmounted(() => {
   min-height: 0;
   max-height: none;
   border: 0;
-  padding: 12px 12px 16px;
+  border-radius: 0;
+  padding: 10px 14px 16px;
   scrollbar-width: none;
 }
 
@@ -1098,15 +1607,12 @@ onUnmounted(() => {
 
 .chat-page.is-mobile-app .chat-page__blocked-bar,
 .chat-page.is-mobile-app .chat-page__composer {
-  border-inline: 0;
-  border-bottom: 0;
+  border: 0;
   border-radius: 0;
   padding: 8px max(12px, var(--app-mobile-safe-right))
     calc(8px + var(--app-mobile-safe-bottom))
     max(12px, var(--app-mobile-safe-left));
-  background: rgb(var(--ft-overlay-paper-rgb) / 96%);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background: var(--ft-color-bg-soft);
 }
 
 /* 底部会话设置抽屉 */

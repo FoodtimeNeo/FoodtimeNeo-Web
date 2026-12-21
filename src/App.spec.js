@@ -6,6 +6,7 @@ import { useAuthStore } from './store/useAuthStore.js';
 const api = vi.hoisted(() => ({
   fetchCurrentNotices: vi.fn(),
   fetchUnreadNoticeCount: vi.fn(),
+  subscribeNoticeStream: vi.fn(),
 }));
 vi.mock('@/api/notice.api.js', () => api);
 vi.mock('@/api/message.api.js', () => ({

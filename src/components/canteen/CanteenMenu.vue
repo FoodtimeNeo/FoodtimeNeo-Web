@@ -19,6 +19,7 @@ const splitUnitPrice = (price, unit) => {
 };
 import MediaImage from '@/components/base/MediaImage.vue';
 import AppIcon from '@/components/base/AppIcon.vue';
+import LoadingState from '@/components/base/LoadingState.vue';
 const props = defineProps({
   canteenId: { type: String, required: true },
   stalls: { type: Array, required: true },
@@ -207,13 +208,12 @@ onBeforeUnmount(() => {
             ><span>详情</span><AppIcon name="chevronRight"
           /></RouterLink>
         </header>
-        <p
+        <div
           v-if="!rows[stall.id] || rows[stall.id].status === 'loading'"
           class="canteen-menu__state"
-          role="status"
         >
-          加载中…
-        </p>
+          <LoadingState variant="inline" message="正在加载菜品…" />
+        </div>
         <div
           v-else-if="rows[stall.id].status === 'error'"
           class="canteen-menu__state"

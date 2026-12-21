@@ -13,6 +13,7 @@ const communityApi = vi.hoisted(() => ({
   fetchCommunityAuditDetail: vi.fn(),
   submitCommunityAudit: vi.fn(),
   removeCommunityAsAdmin: vi.fn(),
+  voteCommunityPoll: vi.fn(),
 }));
 vi.mock('@/api/community.api.js', () => communityApi);
 const venueApi = vi.hoisted(() => ({

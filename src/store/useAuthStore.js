@@ -1,5 +1,9 @@
 import { defineStore } from 'pinia';
 import { allowMediaSession, invalidateMedia } from '@/utils/mediaLoader.js';
+import {
+  clearUserLocalCaches,
+  setActiveCacheUser,
+} from '@/utils/storageCache.js';
 import { clearSession } from '@/utils/authSession.js';
 import { clearVenueDrafts } from '@/utils/venueDrafts.js';
 import { useUserSearchStore } from '@/store/useUserSearchStore.js';
@@ -49,6 +53,7 @@ export const useAuthStore = defineStore('auth', {
   actions: {
     setSession({ user }) {
       if (this.user?.id !== user?.id || this.user?.role !== user?.role) {
+        if (this.user?.id) clearUserLocalCaches(this.user.id);
         useUserSearchStore().clear();
         useBrowsingHistoryStore().reset();
         clearAsyncDataCache();
@@ -58,10 +63,13 @@ export const useAuthStore = defineStore('auth', {
         this.capabilityRevision = '';
       }
       this.user = normalizeUser(user);
+      setActiveCacheUser(this.user.id);
       this.initialized = true;
       this.revision += 1;
     },
     clear() {
+      clearUserLocalCaches(this.user?.id || '');
+      setActiveCacheUser('');
       useUserSearchStore().clear();
       useBrowsingHistoryStore().reset();
       clearAsyncDataCache();

@@ -61,3 +61,32 @@ export const saveNoticeMarkdown = (content, id = null, schedule = null) =>
       );
 export const saveNoticeSchedule = (id, schedule) =>
   http.put(`/admin/notices/${encodeURIComponent(id)}/schedule`, schedule);
+
+export const recallAdminNotice = (id) =>
+  http.post(`/admin/notices/${encodeURIComponent(id)}/recall`);
+
+export const fetchNoticeRolloutHealth = (options = {}) =>
+  http.get('/admin/notices/rollout-health', options);
+
+export function subscribeNoticeStream(handlers = {}) {
+  if (typeof EventSource !== 'function') return null;
+  const source = new EventSource('/api/v1/users/me/notices/stream', {
+    withCredentials: true,
+  });
+  const parse = (event, fn) => {
+    if (!fn || !event?.data) return;
+    try {
+      fn(JSON.parse(event.data));
+    } catch {
+      /* Ignore unparseable SSE event payloads. */
+    }
+  };
+  source.addEventListener('snapshot', (e) => parse(e, handlers.onSnapshot));
+  source.addEventListener('notice', (e) => parse(e, handlers.onNotice));
+  source.addEventListener('notice-recall', (e) => parse(e, handlers.onRecall));
+  source.addEventListener('ping', (e) => parse(e, handlers.onPing));
+  source.addEventListener('error', (e) => handlers.onError?.(e));
+  return () => {
+    source.close();
+  };
+}

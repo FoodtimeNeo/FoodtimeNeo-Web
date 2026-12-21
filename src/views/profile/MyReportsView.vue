@@ -28,6 +28,7 @@ const labels = {
   post: '食记',
   comment: '评论',
   message: '私信',
+  user: '用户',
   upheld: '成立',
   not_upheld: '不成立',
   pending: '待处理',

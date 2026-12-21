@@ -1,10 +1,19 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAsyncData } from '@/composables/useAsyncData.js';
-import { fetchProfile } from '@/api/auth.api.js';
+import { fetchMyCounts, fetchProfile } from '@/api/auth.api.js';
 import { useAuthStore } from '@/store/useAuthStore.js';
 import { roleLabels } from '@/utils/recordLabels.js';
+import {
+  clearUserLocalCaches,
+  formatStorageSize,
+  getCachedCounts,
+  measureLocalCacheBytes,
+  saveCachedCounts,
+  USER_CACHE_TTL_MS,
+} from '@/utils/storageCache.js';
+import { getDisplayCacheBytes, invalidateMedia } from '@/utils/mediaLoader.js';
 import MediaImage from '@/components/base/MediaImage.vue';
 import LoadingState from '@/components/base/LoadingState.vue';
 import ErrorState from '@/components/base/ErrorState.vue';
@@ -17,29 +26,106 @@ import IosInstallSteps from '@/components/common/IosInstallSteps.vue';
 import SchoolEmailBinder from '@/components/profile/SchoolEmailBinder.vue';
 import { isIosDevice, isStandaloneMode } from '@/utils/iosPwa.js';
 import { useAppShell } from '@/composables/useAppShell.js';
+
 const auth = useAuthStore();
 const router = useRouter();
 const { isMobileApp } = useAppShell();
 const showIosHomeGuide = isIosDevice() && !isStandaloneMode();
+const userCacheKey = computed(() =>
+  auth.user?.id ? `profile:${auth.user.id}` : null,
+);
 const {
   data: profile,
   error,
   loading,
   load,
-} = useAsyncData(async () => {
-  const user = await fetchProfile();
-  auth.setSession({ user });
-  return user;
+} = useAsyncData(
+  async () => {
+    const user = await fetchProfile();
+    auth.setSession({ user });
+    return user;
+  },
+  {
+    cacheKey: userCacheKey,
+    ttl: USER_CACHE_TTL_MS,
+    persist: true,
+  },
+);
+
+const counts = ref(auth.user?.id ? getCachedCounts(auth.user.id) : null);
+const cacheSizeLabel = ref('0 MB');
+const refreshingStats = ref(false);
+const clearingCache = ref(false);
+
+async function refreshCacheUsage() {
+  const bytes = await measureLocalCacheBytes(getDisplayCacheBytes());
+  cacheSizeLabel.value = formatStorageSize(bytes);
+}
+
+async function ensureCounts(force = false) {
+  const uid = auth.user?.id || profile.value?.id;
+  if (!uid) return;
+  const cached = !force ? getCachedCounts(uid, USER_CACHE_TTL_MS) : null;
+  if (cached) {
+    counts.value = cached;
+    return;
+  }
+  if (typeof fetchMyCounts !== 'function') return;
+  refreshingStats.value = true;
+  try {
+    const latest = await fetchMyCounts();
+    if (latest && typeof latest === 'object') {
+      counts.value = saveCachedCounts(uid, latest);
+    }
+  } catch {
+    /* Fall back gracefully when offline or endpoint absent in tests. */
+  } finally {
+    refreshingStats.value = false;
+  }
+}
+
+async function clearAllCache() {
+  if (clearingCache.value) return;
+  clearingCache.value = true;
+  try {
+    invalidateMedia();
+    await clearUserLocalCaches(auth.user?.id || '');
+    await refreshCacheUsage();
+    profileStatus.value = '本地缓存已清理';
+  } finally {
+    clearingCache.value = false;
+  }
+}
+
+onMounted(() => {
+  ensureCounts(false);
+  refreshCacheUsage();
 });
+
+const countFor = (key) => {
+  const raw = counts.value?.[key];
+  return Number.isFinite(raw) && raw > 0
+    ? raw > 999
+      ? '999+'
+      : String(raw)
+    : '';
+};
+
 const navigationGroups = computed(() => [
   {
     id: 'saved',
     title: '常用',
     links: [
-      { label: '想吃清单', icon: 'dish', to: { name: 'favoriteDishes' } },
+      {
+        label: '想吃清单',
+        icon: 'dish',
+        badge: countFor('favoriteDishCount'),
+        to: { name: 'favoriteDishes' },
+      },
       {
         label: '帖子收藏',
         icon: 'star',
+        badge: countFor('favoritePostCount'),
         to: { name: 'community', query: { tab: 'favorites' } },
       },
       { label: '浏览历史', icon: 'clock', to: { name: 'browsingHistory' } },
@@ -57,11 +143,27 @@ const navigationGroups = computed(() => [
       {
         label: '我的食记',
         icon: 'note',
+        badge: countFor('myPostCount'),
         to: { name: 'community', query: { tab: 'mine' } },
       },
-      { label: '菜品点评', icon: 'comment', to: { name: 'myReviews' } },
-      { label: '餐厅点评', icon: 'store', to: { name: 'myVenueReviews' } },
-      { label: '我的回复', icon: 'reply', to: { name: 'myReviewReplies' } },
+      {
+        label: '菜品点评',
+        icon: 'comment',
+        badge: countFor('myReviewCount'),
+        to: { name: 'myReviews' },
+      },
+      {
+        label: '餐厅点评',
+        icon: 'store',
+        badge: countFor('myVenueReviewCount'),
+        to: { name: 'myVenueReviews' },
+      },
+      {
+        label: '我的回复',
+        icon: 'reply',
+        badge: countFor('myReplyCount'),
+        to: { name: 'myReviewReplies' },
+      },
       { label: '我的提交', icon: 'upload', to: { name: 'mySubmissions' } },
     ],
   },
@@ -69,7 +171,12 @@ const navigationGroups = computed(() => [
     id: 'messages',
     title: '服务',
     links: [
-      { label: '消息信箱', icon: 'inbox', to: { name: 'inboxView' } },
+      {
+        label: '消息信箱',
+        icon: 'inbox',
+        badge: countFor('totalUnreadCount'),
+        to: { name: 'inboxView' },
+      },
       { label: '建议与反馈', icon: 'feedback', to: { name: 'myFeedback' } },
       { label: '我的纠错', icon: 'correct', to: { name: 'myCorrections' } },
       { label: '举报与申诉', icon: 'shield', to: { name: 'myReports' } },
@@ -126,12 +233,35 @@ async function logout() {
   <div class="profile-page" :class="{ 'is-mobile-app': isMobileApp }">
     <header v-if="!isMobileApp" class="profile-page__top">
       <h1>我的</h1>
-      <RouterLink :to="{ name: 'inboxView' }" aria-label="消息信箱"
-        ><AppIcon name="inbox"
-      /></RouterLink>
+      <div class="profile-page__top-actions">
+        <button
+          type="button"
+          class="profile-page__refresh"
+          :disabled="refreshingStats || loading"
+          aria-label="刷新个人数据"
+          @click="
+            load();
+            ensureCounts(true);
+            refreshCacheUsage();
+          "
+        >
+          {{ refreshingStats ? '同步中' : '刷新' }}
+        </button>
+        <RouterLink :to="{ name: 'inboxView' }" aria-label="消息信箱"
+          ><AppIcon name="inbox"
+        /></RouterLink>
+      </div>
     </header>
-    <LoadingState v-if="loading" />
-    <ErrorState v-else-if="error" :description="error.message" @retry="load" />
+    <LoadingState
+      v-if="loading && !profile"
+      variant="list"
+      message="正在准备个人主页…"
+    />
+    <ErrorState
+      v-else-if="error && !profile"
+      :description="error.message"
+      @retry="load"
+    />
     <template v-else-if="profile">
       <article class="profile-page__identity">
         <div class="profile-page__avatar" role="img" aria-label="个人头像">
@@ -162,11 +292,15 @@ async function logout() {
       </article>
       <div class="profile-page__follows" aria-label="关注统计">
         <RouterLink :to="{ name: 'myFollowing' }"
-          ><strong>{{ profile.followingCount ?? 0 }}</strong
+          ><strong>{{
+            counts?.followingCount ?? profile.followingCount ?? 0
+          }}</strong
           ><span>关注</span></RouterLink
         >
         <RouterLink :to="{ name: 'myFollowers' }"
-          ><strong>{{ profile.followerCount ?? 0 }}</strong
+          ><strong>{{
+            counts?.followerCount ?? profile.followerCount ?? 0
+          }}</strong
           ><span>粉丝</span></RouterLink
         >
       </div>
@@ -192,12 +326,28 @@ async function logout() {
             v-for="link in group.links"
             :key="link.label"
             :to="link.to"
-            ><AppIcon :name="link.icon" /><span>{{ link.label }}</span
+            ><span v-if="link.badge" class="profile-page__entry-badge">{{
+              link.badge
+            }}</span>
+            <AppIcon :name="link.icon" /><span>{{ link.label }}</span
             ><AppIcon
               v-if="group.id === 'account'"
               name="chevronRight"
               class="profile-page__chevron"
           /></RouterLink>
+          <button
+            v-if="group.id === 'account'"
+            type="button"
+            class="profile-page__cache-row"
+            :disabled="clearingCache"
+            @click="clearAllCache"
+          >
+            <AppIcon name="clock" />
+            <span>清理本地缓存</span>
+            <span class="profile-page__cache-size" data-testid="web-cache-size">
+              {{ clearingCache ? '清理中…' : cacheSizeLabel }}
+            </span>
+          </button>
         </div>
         <AppearancePicker v-if="group.id === 'account'" />
         <ShellModePicker v-if="group.id === 'account'" />
@@ -239,6 +389,25 @@ async function logout() {
   display: flex;
   align-items: center;
   justify-content: space-between;
+}
+.profile-page__top-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.profile-page__refresh {
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--ft-border-control);
+  background: var(--zine-paper-card);
+  color: var(--ft-color-text-muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+.profile-page__refresh:disabled {
+  opacity: 0.6;
+  cursor: default;
 }
 .profile-page__top h1 {
   font: 28px var(--ft-font-family-title);
@@ -357,6 +526,7 @@ async function logout() {
   gap: 6px;
 }
 .profile-page__entries a {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -368,6 +538,19 @@ async function logout() {
   text-align: center;
   border-radius: 12px;
   transition: background var(--ft-transition-fast);
+}
+.profile-page__entry-badge {
+  position: absolute;
+  top: 4px;
+  right: 8px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--zine-paper-card);
+  border: 1px solid var(--ft-border-subtle);
+  color: var(--ft-color-primary);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.4;
 }
 .profile-page__entries svg {
   width: 26px;
@@ -404,6 +587,31 @@ async function logout() {
   height: 16px;
   margin-left: auto;
   color: var(--ft-color-text-muted);
+}
+.profile-page__cache-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 6px;
+  border: 0;
+  border-bottom: 1px solid var(--ft-border-subtle);
+  background: transparent;
+  color: var(--ft-color-text);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.profile-page__cache-row svg {
+  width: 20px;
+  height: 20px;
+  color: var(--ft-color-text);
+}
+.profile-page__cache-size {
+  margin-left: auto;
+  color: var(--ft-color-text-muted);
+  font-size: 13px;
 }
 .profile-page__account-details {
   margin-bottom: 10px;

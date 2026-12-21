@@ -52,6 +52,20 @@ export function noticeScheduleForm(row = {}) {
     isUpdate: !!row.isUpdate,
     enabled: row.published === false ? true : (row.enabled ?? true),
     published: row.published ?? false,
+    rolloutBatchSize:
+      row.rollout?.batchSize !== undefined &&
+      row.rollout?.batchSize !== null &&
+      row.rolloutBatchSize !== undefined &&
+      row.rolloutBatchSize !== null
+        ? String(row.rolloutBatchSize)
+        : '',
+    rolloutIntervalMs:
+      row.rollout?.intervalMs !== undefined &&
+      row.rollout?.intervalMs !== null &&
+      row.rolloutIntervalMs !== undefined &&
+      row.rolloutIntervalMs !== null
+        ? String(row.rolloutIntervalMs)
+        : '',
     originalPublishedAt: row.publishedAt || null,
     originalStartsAt: row.displayStartsAt || null,
     originalEndsAt: row.displayEndsAt || null,
@@ -87,6 +101,26 @@ export function noticeSchedulePayload(
     Date.parse(end) <= Date.parse(start || publication)
   )
     throw new Error('截止时间必须晚于开始显示时间');
+  const rawBatch = String(form.rolloutBatchSize ?? '').trim();
+  const rawInterval = String(form.rolloutIntervalMs ?? '').trim();
+  let rolloutBatchSize = null;
+  let rolloutIntervalMs = null;
+  if (rawBatch) {
+    const parsedBatch = Number(rawBatch);
+    if (!Number.isInteger(parsedBatch) || parsedBatch < 1 || parsedBatch > 1000)
+      throw new Error('分批推送人数需为 1 到 1000 的整数');
+    rolloutBatchSize = parsedBatch;
+  }
+  if (rawInterval) {
+    const parsedInterval = Number(rawInterval);
+    if (
+      !Number.isInteger(parsedInterval) ||
+      parsedInterval < 100 ||
+      parsedInterval > 60000
+    )
+      throw new Error('分批推送间隔需为 100 到 60000 毫秒的整数');
+    rolloutIntervalMs = parsedInterval;
+  }
   return {
     publishedAt: publication,
     displayStartsAt: start,
@@ -95,5 +129,7 @@ export function noticeSchedulePayload(
     isUpdate: form.isUpdate,
     published,
     enabled: published && enabled,
+    ...(rolloutBatchSize !== null ? { rolloutBatchSize } : {}),
+    ...(rolloutIntervalMs !== null ? { rolloutIntervalMs } : {}),
   };
 }
