@@ -1,40 +1,33 @@
 {
-  "versionCode": 24,
-  "versionName": "2.0.0β",
-  "channel": "beta",
+  "versionCode": 43,
+  "versionName": "2.3.0α",
+  "channel": "alpha",
   "prerelease": true,
-  "sourceCommit": "32215aab169bfe9ca40d7189a09c59c325744f21",
+  "sourceCommit": "7c7b8b7a790222248f2b9e047faacae0cba81774",
   "sourceRef": "refs/heads/main",
   "apk": {
     "url": "https://bjtufoodtime.top/downloads/testing/FoodtimeNeo-Android.apk",
-    "sha256": "6f1c200c56d59a3fb7cbfac43ff9cfc9c68253d8df4c53b01a4650a03e580a91",
-    "size": 25123774
+    "sha256": "443d588c2abc18fcd3d5e595553c222e2b08453fc13b270f910248d363f75f4f",
+    "size": 26771371
   },
   "patches": [
     {
-      "baseVersionCode": 23,
-      "baseSha256": "ccb7d86a5cfb8e55f5b019cffe8b07a9e01814ce4c850650131a201e02431220",
-      "url": "https://bjtufoodtime.top/downloads/testing/app-release-23-24.patch",
-      "sha256": "a5a0f89c826787ff96525444718295bbe754de8253911d286a8c0f4cac54e64e",
-      "size": 5029968
+      "baseVersionCode": 42,
+      "url": "https://bjtufoodtime.top/downloads/testing/app-release-42-43.patch",
+      "sha256": "99cf7d53a63b3abf9a5930c25c76681316f371b0c2cba7119ac6718425ef22c2",
+      "size": 2698241
     },
     {
-      "baseVersionCode": 22,
-      "url": "https://bjtufoodtime.top/downloads/testing/app-release-22-24.patch",
-      "sha256": "6a796cbf00eb6542212ef28bc821ab3b844af4d060764a5e5efb36b6a25e897f",
-      "size": 5031047
+      "baseVersionCode": 41,
+      "url": "https://bjtufoodtime.top/downloads/testing/app-release-41-43.patch",
+      "sha256": "9b78925efe4ac75ac4c28dbe0ebc0e3b0a46a1037dd7bae65ea4e2bd1f5ab434",
+      "size": 2745566
     },
     {
-      "baseVersionCode": 21,
-      "url": "https://bjtufoodtime.top/downloads/testing/app-release-21-24.patch",
-      "sha256": "21ddf7c78a26c6248b6b108ebdc8d25be83dcfc3e66efffbcae5086337a5798d",
-      "size": 5030925
-    },
-    {
-      "baseVersionCode": 20,
-      "url": "https://bjtufoodtime.top/downloads/testing/app-release-20-24.patch",
-      "sha256": "8d5077328107e42a654cab58ea5cffff2e18560d56d1deddeb85d4d81c4b87ab",
-      "size": 5031596
+      "baseVersionCode": 40,
+      "url": "https://bjtufoodtime.top/downloads/testing/app-release-40-43.patch",
+      "sha256": "73fc7d599861b421ce46e7f327f7035f59b93218a4503d3cc55d7d7ecdb1c638",
+      "size": 2745733
     }
   ]
 }
