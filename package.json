@@ -1,7 +1,7 @@
 {
   "name": "foodtimeneo-web",
   "private": true,
-  "version": "2.3.0-alpha",
+  "version": "2.3.0-beta",
   "type": "module",
   "scripts": {
     "dev": "vite",
