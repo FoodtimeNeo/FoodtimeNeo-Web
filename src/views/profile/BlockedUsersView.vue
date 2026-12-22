@@ -73,9 +73,6 @@ async function unblock(row) {
     <BackLink />
     <h1 class="section-title"><span class="zine-highlight">黑名单</span></h1>
     <p>拉黑期间双方无法发送私信，已有会话记录会保留。</p>
-    <button class="button-ink" :disabled="loading || !!actingId" @click="load">
-      刷新列表
-    </button>
     <p v-if="actionError" role="alert">{{ actionError }}</p>
     <p v-if="message" role="status">{{ message }}</p>
     <LoadingState v-if="loading" />

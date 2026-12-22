@@ -29,6 +29,7 @@ const loading = ref(false),
   writing = ref(false),
   failure = ref(''),
   message = ref('');
+const refreshConfirm = ref(null);
 let sequence = 0,
   disposed = false;
 onBeforeUnmount(() => {
@@ -90,28 +91,31 @@ function edit(row) {
   message.value = '';
   editor.value = true;
 }
-async function save(publish) {
-  if (writing.value) return;
+function reuse(row) {
+  editing.value = null;
+  content.value = row.content;
+  const base = noticeScheduleForm({
+    ...row,
+    published: false,
+    enabled: true,
+    publishedAt: null,
+    displayStartsAt: null,
+  });
+  const endIso = row.expiresOn
+    ? `${row.expiresOn}T23:59:59+08:00`
+    : row.displayEndsAt;
+  if (endIso && Date.parse(endIso) <= Date.now()) {
+    base.deadlineMode = 'none';
+    base.expiresOn = '';
+    base.displayEndsAt = '';
+    base.originalEndsAt = null;
+  }
+  Object.assign(form, base);
   failure.value = '';
   message.value = '';
-  if (!content.value.trim()) {
-    failure.value = '内容不能为空';
-    return;
-  }
-  if (!noticeHeading(content.value)) {
-    failure.value = '请在 Markdown 中添加非空标题';
-    return;
-  }
-  let schedule;
-  try {
-    schedule = noticeSchedulePayload(form, {
-      published: publish,
-      enabled: publish ? form.enabled : false,
-    });
-  } catch (error) {
-    failure.value = error.message;
-    return;
-  }
+  editor.value = true;
+}
+async function submitSave(publish, schedule) {
   writing.value = true;
   try {
     await saveNoticeMarkdown(
@@ -134,6 +138,45 @@ async function save(publish) {
   } finally {
     writing.value = false;
   }
+}
+async function save(publish) {
+  if (writing.value) return;
+  failure.value = '';
+  message.value = '';
+  if (!content.value.trim()) {
+    failure.value = '内容不能为空';
+    return;
+  }
+  if (!noticeHeading(content.value)) {
+    failure.value = '请在 Markdown 中添加非空标题';
+    return;
+  }
+  let schedule;
+  try {
+    schedule = noticeSchedulePayload(form, {
+      published: publish,
+      enabled: publish ? form.enabled : false,
+    });
+  } catch (error) {
+    failure.value = error.message;
+    return;
+  }
+  if (
+    editing.value?.id &&
+    editing.value?.published &&
+    publish &&
+    form.enabled
+  ) {
+    refreshConfirm.value = { schedule };
+    return;
+  }
+  await submitSave(publish, schedule);
+}
+async function confirmRefreshSave(refreshPopup) {
+  if (!refreshConfirm.value || writing.value) return;
+  const payload = { ...refreshConfirm.value.schedule, refreshPopup };
+  refreshConfirm.value = null;
+  await submitSave(true, payload);
 }
 async function toggle(row) {
   if (writing.value) return;
@@ -395,6 +438,8 @@ function turn(delta) {
         </dl>
         <div class="notice-actions">
           <button :disabled="writing" @click="edit(row)">编辑</button
+          ><button type="button" :disabled="writing" @click="reuse(row)">
+            复用为新公告</button
           ><button
             v-if="row.published && row.status !== 'recalled'"
             :disabled="writing"
@@ -427,6 +472,42 @@ function turn(delta) {
           下一页
         </button>
       </nav>
+    </div>
+    <div
+      v-if="refreshConfirm"
+      class="notice-confirm-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="notice-refresh-title"
+    >
+      <div class="notice-confirm-card">
+        <h3 id="notice-refresh-title">是否刷新用户弹窗状态？</h3>
+        <p>
+          当前公告已发布且启用了弹窗。若选择刷新弹窗，此前勾选过“下次不再显示”的用户也将再次收到本次更新弹窗；若仅保存修改，已勾选不再弹出的用户不会再次弹窗（仍可在信箱查看）。
+        </p>
+        <div class="notice-actions">
+          <button
+            type="button"
+            class="notice-confirm-primary"
+            :disabled="writing"
+            @click="confirmRefreshSave(true)"
+          >
+            保存并刷新弹窗</button
+          ><button
+            type="button"
+            :disabled="writing"
+            @click="confirmRefreshSave(false)"
+          >
+            仅保存修改</button
+          ><button
+            type="button"
+            :disabled="writing"
+            @click="refreshConfirm = null"
+          >
+            取消
+          </button>
+        </div>
+      </div>
     </div>
   </section>
 </template>
@@ -508,6 +589,25 @@ select {
   padding: 16px;
   border: 1px solid var(--ft-color-border);
   background: var(--zine-paper-card);
+}
+.notice-confirm-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(15, 23, 42, 0.45);
+}
+.notice-confirm-card {
+  width: min(480px, 100%);
+  padding: 20px;
+  border: 1px solid var(--ft-color-border);
+  background: var(--zine-paper-card);
+}
+.notice-confirm-primary {
+  font-weight: 600;
 }
 dl div {
   display: flex;

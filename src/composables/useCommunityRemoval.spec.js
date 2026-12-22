@@ -91,7 +91,7 @@ describe('无需原因的社区删除确认', () => {
     const removal = useCommunityRemoval();
     const work = removal.remove('posts', post);
     await click();
-    expect(dialog.instance.confirmButtonText).toBe('刷新确认结果');
+    expect(dialog.instance.confirmButtonText).toBe('重新核对结果');
     await click();
     expect(await work).toBe(true);
     expect(removal.outcome.value).toBe('missing');

@@ -210,13 +210,6 @@ function upload() {
       >
         已完成
       </button>
-      <button
-        class="button-ink"
-        :disabled="busy || state.loading.value"
-        @click="state.load"
-      >
-        刷新
-      </button>
     </nav>
     <LoadingState v-if="state.loading.value" />
     <ErrorState

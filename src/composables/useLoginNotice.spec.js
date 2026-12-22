@@ -108,3 +108,58 @@ it('SSE 推送公告在到期时间戳后自动隐藏，并在收到撤回事件
   wrapper.unmount();
   expect(closeMock).toHaveBeenCalled();
 });
+
+it('同一公告被管理员刷新弹窗版本后在同一会话中再次展示给已关闭过的用户', async () => {
+  auth.user = { id: 'u1' };
+  const { wrapper, state } = mountHook();
+  await flushPromises();
+
+  handlers.onNotice({
+    unreadCount: 1,
+    serverTimeMs: Date.now(),
+    suppressed: false,
+    notice: {
+      id: 'n-reused',
+      popupRevision: 1,
+      content: '# 公告 v1',
+      displayStartsAt: '2026-12-21T11:59:00Z',
+      enabled: true,
+    },
+  });
+  expect(state.notice.value?.content).toBe('# 公告 v1');
+  state.close();
+  expect(state.notice.value).toBeNull();
+
+  // 管理员修改并仅保存未刷新弹窗（仍是 revision 1）：同一生命周期不重复弹
+  handlers.onNotice({
+    unreadCount: 1,
+    serverTimeMs: Date.now(),
+    suppressed: true,
+    notice: {
+      id: 'n-reused',
+      popupRevision: 1,
+      content: '# 公告 v1 仅改文案',
+      displayStartsAt: '2026-12-21T11:59:00Z',
+      enabled: true,
+    },
+  });
+  expect(state.notice.value).toBeNull();
+
+  // 管理员确认刷新弹窗（revision 2，suppressed 为 false）：即使此前关闭过也要再次弹出
+  handlers.onNotice({
+    unreadCount: 1,
+    serverTimeMs: Date.now(),
+    suppressed: false,
+    notice: {
+      id: 'n-reused',
+      popupRevision: 2,
+      content: '# 公告 v2',
+      displayStartsAt: '2026-12-21T11:59:00Z',
+      enabled: true,
+    },
+  });
+  expect(state.notice.value?.content).toBe('# 公告 v2');
+  expect(state.notice.value?.popupRevision).toBe(2);
+
+  wrapper.unmount();
+});

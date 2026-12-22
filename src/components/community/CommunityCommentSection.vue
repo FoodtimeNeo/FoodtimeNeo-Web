@@ -362,9 +362,6 @@ defineExpose({
   >
     <header>
       <h2>同学们的回应</h2>
-      <button type="button" :disabled="loading || submitting" @click="load()">
-        刷新评论
-      </button>
     </header>
     <p v-if="error" role="alert">
       {{ error }} <button type="button" @click="load()">重试加载</button>

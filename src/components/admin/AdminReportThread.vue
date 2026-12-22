@@ -119,13 +119,6 @@ onBeforeUnmount(() => controller.abort());
     <div v-if="open" class="report-thread">
       <div class="report-thread__toolbar">
         <strong>追问记录</strong>
-        <button
-          type="button"
-          :disabled="thread.loading.value || draft.submitting"
-          @click="thread.load"
-        >
-          刷新记录
-        </button>
       </div>
       <p v-if="thread.loading.value" role="status">正在读取…</p>
       <div v-if="thread.error.value" role="alert">

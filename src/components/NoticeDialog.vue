@@ -15,7 +15,7 @@ const saving = ref(false);
 const failure = ref('');
 let generation = 0;
 watch(
-  () => [props.modelValue, props.notice?.id],
+  () => [props.modelValue, props.notice?.id, props.notice?.popupRevision],
   () => {
     generation++;
     dontShowAgain.value = false;

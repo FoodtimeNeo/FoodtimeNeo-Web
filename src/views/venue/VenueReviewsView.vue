@@ -378,14 +378,7 @@ watch(
             >{{ published ? '修改我的评价' : '写点评' }}</RouterLink
           ><RouterLink :to="{ name: 'myVenueReviews' }"
             >我的餐厅与档口点评</RouterLink
-          ><button
-            class="review-action"
-            type="button"
-            :disabled="loading"
-            @click="load()"
           >
-            刷新
-          </button>
         </div>
         <p v-if="message" role="status">{{ message }}</p>
         <p v-if="privateError" role="alert">

@@ -152,14 +152,14 @@ export function useCommunityRemoval() {
                 ['NETWORK', 'TIMEOUT'].includes(failure.code) ||
                 failure.status >= 500;
               error.value = uncertain.value
-                ? '结果暂未确认，请刷新确认结果，避免重复删除。'
+                ? '结果暂未确认，请重新核对操作结果，避免重复删除。'
                 : failure.message || '删除失败，请重试。';
             } finally {
               pending = false;
               instance.confirmButtonLoading = false;
               instance.cancelButtonLoading = false;
               instance.confirmButtonText = uncertain.value
-                ? '刷新确认结果'
+                ? '重新核对结果'
                 : '确认删除';
             }
           },

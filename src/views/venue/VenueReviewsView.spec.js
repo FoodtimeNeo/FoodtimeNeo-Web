@@ -109,10 +109,7 @@ describe('餐厅/档口点评', () => {
       publicVersion: row('approved'),
       privateSubmission: null,
     });
-    await wrapper
-      .findAll('button')
-      .find((b) => b.text() === '刷新')
-      .trigger('click');
+    document.dispatchEvent(new Event('visibilitychange'));
     await flushPromises();
     expect(wrapper.findAll('[data-public-review]')).toHaveLength(1);
     expect(wrapper.find('[data-private-review]').exists()).toBe(false);

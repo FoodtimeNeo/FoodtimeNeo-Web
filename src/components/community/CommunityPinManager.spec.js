@@ -83,7 +83,7 @@ it('保存期间锁定操作，失败后用相同版本显式重试', async () =
   const view = render();
   await open(view);
   await button(view, '置顶当前帖子').trigger('click');
-  expect(button(view, '刷新置顶列表').attributes('disabled')).toBeDefined();
+  expect(button(view, '取消置顶').attributes('disabled')).toBeDefined();
   reject(new Error('暂时失败'));
   await flushPromises();
   expect(view.text()).toContain('暂时失败');
@@ -109,7 +109,7 @@ it('冲突需要刷新版本，不自动再次执行取消置顶', async () => {
   await flushPromises();
   expect(api.unpinPost).toHaveBeenCalledTimes(1);
   api.fetchManagedPins.mockResolvedValue({ ...snapshot(), revision: 8 });
-  await button(view, '刷新置顶列表').trigger('click');
+  await button(view, '重新读取列表').trigger('click');
   await flushPromises();
   api.unpinPost.mockResolvedValue({
     revision: 9,
