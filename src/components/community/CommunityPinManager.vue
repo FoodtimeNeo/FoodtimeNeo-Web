@@ -118,10 +118,12 @@ onBeforeUnmount(() => {
       <p>
         最多保留 3 条。修改后待审核或被拒的帖子保留名额，审核通过后恢复原顺序。
       </p>
-      <p v-if="error" role="alert">{{ error }}</p>
-      <button type="button" :disabled="loading || writing" @click="load">
-        {{ loading ? '读取中…' : '刷新置顶列表' }}
-      </button>
+      <p v-if="error" role="alert">
+        {{ error }}
+        <button type="button" :disabled="loading || writing" @click="load">
+          {{ loading ? '读取中…' : '重新读取列表' }}
+        </button>
+      </p>
       <template v-if="value">
         <button
           v-if="post && !selected && post.status === 'approved'"

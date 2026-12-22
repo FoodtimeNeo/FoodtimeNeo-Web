@@ -120,7 +120,7 @@ it('支持切换近 7 日趋势的指标 Tab', async () => {
   expect(curve.classes()).toContain('curve-line--green');
 });
 
-it('点击刷新数据按钮时重新发起加载', async () => {
+it('回到页面时自动重新加载数据', async () => {
   const wrapper = mount(SuperadminAnalyticsView, {
     global: {
       stubs: {
@@ -133,9 +133,8 @@ it('点击刷新数据按钮时重新发起加载', async () => {
   await vi.waitFor(() => expect(wrapper.text()).toContain('平台总览'));
   expect(fetchAdminDashboard).toHaveBeenCalledTimes(1);
 
-  const refreshBtn = wrapper.find('.refresh-btn');
-  expect(refreshBtn.attributes('disabled')).toBeUndefined();
-  await refreshBtn.trigger('click');
+  document.dispatchEvent(new Event('visibilitychange'));
+  await flushPromises();
   expect(fetchAdminDashboard).toHaveBeenCalledTimes(2);
 });
 
@@ -154,11 +153,11 @@ it('首次失败显示错误，不填入预览数字，重试后恢复', async (
     .trigger('click');
   await vi.waitFor(() => expect(wrapper.text()).toContain('1,248'));
 });
-it('刷新失败明确标注上次快照，重试可以看到新数据', async () => {
+it('自动更新失败明确标注上次快照，重试可以看到新数据', async () => {
   const wrapper = mount(SuperadminAnalyticsView);
   await vi.waitFor(() => expect(wrapper.text()).toContain('1,248'));
   fetchAdminDashboard.mockRejectedValueOnce(failed());
-  await wrapper.get('.refresh-btn').trigger('click');
+  document.dispatchEvent(new Event('visibilitychange'));
   await vi.waitFor(() =>
     expect(wrapper.get('.snapshot-warning').text()).toContain(
       '刷新失败，显示上次数据',
@@ -177,7 +176,7 @@ it.each([401, 403])('HTTP %s后清理旧统计', async (status) => {
   const wrapper = mount(SuperadminAnalyticsView);
   await vi.waitFor(() => expect(wrapper.text()).toContain('1,248'));
   fetchAdminDashboard.mockRejectedValueOnce(failed(status));
-  await wrapper.get('.refresh-btn').trigger('click');
+  document.dispatchEvent(new Event('visibilitychange'));
   await vi.waitFor(() =>
     expect(wrapper.find('.overview-hero').exists()).toBe(false),
   );
@@ -264,7 +263,7 @@ it('刷新保留所选周期，键盘和点击均可查看每日实际数值', a
   expect(wrapper.get('.chart-caption').text()).toContain('2026/10/30');
   await wrapper.findAll('.chart-node')[1].trigger('click');
   expect(wrapper.get('.chart-caption').text()).toContain('2026/10/02');
-  await wrapper.get('.refresh-btn').trigger('click');
+  document.dispatchEvent(new Event('visibilitychange'));
   await flushPromises();
   expect(wrapper.findAll('.chart-node')).toHaveLength(30);
   expect(wrapper.findAll('.trend-tab')[1].attributes('aria-pressed')).toBe(

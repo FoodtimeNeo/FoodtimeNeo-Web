@@ -1,6 +1,6 @@
 # 🍱 FoodtimeNeo-Web
 
-当前版本 **2.3.0α（测试版）**。本版说明见 [2.3.0α 测试版发布说明](docs/releases/release-2.3.0-alpha.md)，历史发布说明见 [2.1.5 正式版发布说明](docs/releases/release-2.1.5.md)，管理与资料功能见 [社区内容管理](docs/modules/community-management.md)。
+当前版本 **2.3.0β（测试版）**。本版说明见 [2.3.0β 测试版发布说明](docs/releases/release-2.3.0-beta.md)，历史发布说明见 [2.1.5 正式版发布说明](docs/releases/release-2.1.5.md)，管理与资料功能见 [社区内容管理](docs/modules/community-management.md)。
 
 <div align="center">
 

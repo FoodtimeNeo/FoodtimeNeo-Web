@@ -172,18 +172,6 @@ async function remove() {
         <strong
           >回复 <span>{{ total }}</span></strong
         >
-        <button
-          type="button"
-          class="review-action"
-          :disabled="loading || posting || removing"
-          aria-label="刷新回复"
-          @click="load(true)"
-        >
-          <svg viewBox="0 0 20 20" aria-hidden="true">
-            <path d="M16 8a6 6 0 1 0 0 5M16 3v5h-5" />
-          </svg>
-          <span>刷新</span>
-        </button>
       </header>
       <p v-if="notice" class="review-replies__message" role="status">
         {{ notice }}
@@ -191,6 +179,14 @@ async function remove() {
       </p>
       <p v-if="loadError" class="review-replies__message" role="alert">
         {{ loadError }}
+        <button
+          type="button"
+          class="review-action"
+          :disabled="loading || posting || removing"
+          @click="load(true)"
+        >
+          重试
+        </button>
       </p>
       <LoadingState
         v-if="loading"

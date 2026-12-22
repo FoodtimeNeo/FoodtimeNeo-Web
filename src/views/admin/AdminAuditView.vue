@@ -320,9 +320,6 @@ onBeforeUnmount(() => {
         <h2 class="section-title">内容审核</h2>
         <p>按类型查看投稿，打开完整内容后确认审核。</p>
       </div>
-      <button type="button" :disabled="loading || writing" @click="refresh">
-        {{ loading ? '加载中…' : '刷新列表' }}
-      </button>
     </header>
     <div class="audit__filters">
       <fieldset>
@@ -357,7 +354,7 @@ onBeforeUnmount(() => {
       </fieldset>
     </div>
     <p v-if="notice" class="audit__notice" role="status">
-      {{ notice }}{{ error ? '，但列表更新失败，请刷新列表核对。' : '' }}
+      {{ notice }}{{ error ? '，但列表更新失败，请稍后重试。' : '' }}
     </p>
     <p ref="resultsHeading" class="audit__summary" aria-live="polite">
       {{ statusLabels[status] }} ·
@@ -513,7 +510,7 @@ onBeforeUnmount(() => {
       >
         <p>{{ failure }}</p>
         <button type="button" :disabled="writing" @click="refresh">
-          关闭并刷新审核列表
+          关闭并重新加载
         </button>
       </div>
     </div>

@@ -139,7 +139,7 @@ it('保存失败保留输入，刷新冲突记录不自动再次提交', async (
   await flushPromises();
   expect(wrapper.get('input').element.value).toBe('16');
   expect(wrapper.get('[role=alert]').text()).toContain('资料已更新');
-  await button('刷新记录').trigger('click');
+  await button('关闭并重新加载').trigger('click');
   await flushPromises();
   expect(shared.edit).toHaveBeenCalledTimes(1);
   expect(wrapper.find('[role=dialog]').exists()).toBe(false);

@@ -289,14 +289,7 @@ const selectedPoint = computed(
         <p class="updated">
           数据生成时间：{{ formatUpdatedAt(data?.generatedAt) }}（北京时间）
         </p>
-        <button
-          type="button"
-          class="refresh-btn"
-          :disabled="loading"
-          @click="load"
-        >
-          {{ loading ? '刷新中…' : '刷新数据' }}
-        </button>
+        <span v-if="loading" class="muted" role="status">数据更新中…</span>
       </div>
     </header>
     <LoadingState v-if="loading && !data" message="正在翻阅干饭数据账本…" />

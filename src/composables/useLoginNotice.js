@@ -58,13 +58,17 @@ export function useLoginNotice(options = {}) {
     return false;
   }
 
+  function deliveryKey(item) {
+    return item?.id ? `${item.id}:${item.popupRevision || 1}` : '';
+  }
+
   function isEligible(item) {
     return Boolean(
       item &&
       typeof item.id === 'string' &&
       typeof item.content === 'string' &&
       !item.dontShowAgain &&
-      !delivered.has(item.id) &&
+      !delivered.has(deliveryKey(item)) &&
       !isNoticeRecalled(item) &&
       !isNoticeExpired(item) &&
       isNoticeStarted(item),
@@ -179,6 +183,13 @@ export function useLoginNotice(options = {}) {
           };
           if (candidate.enabled && isEligible(candidate)) {
             if (!notice.value) {
+              showNotice(candidate);
+            } else if (
+              notice.value.id === candidate.id &&
+              (candidate.popupRevision || 1) !==
+                (notice.value.popupRevision || 1)
+            ) {
+              queued.delete(candidate.id);
               showNotice(candidate);
             } else if (notice.value.id !== candidate.id) {
               queued.set(candidate.id, candidate);
@@ -315,7 +326,7 @@ export function useLoginNotice(options = {}) {
     loading,
     retry: () => check(),
     close: () => {
-      if (notice.value?.id) delivered.add(notice.value.id);
+      if (notice.value?.id) delivered.add(deliveryKey(notice.value));
       showNotice(null);
       // Revalidate the second category with server time before showing it: it may have expired
       // while the first announcement was being read.

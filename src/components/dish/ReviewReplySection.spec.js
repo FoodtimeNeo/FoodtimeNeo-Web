@@ -139,7 +139,7 @@ it('加载失败可重试，取消指定对象后发送一级回复并使用新�
   await w.get('[aria-expanded]').trigger('click');
   await flushPromises();
   expect(w.text()).toContain('连接失败');
-  await w.get('[aria-label="刷新回复"]').trigger('click');
+  await button(w, '重试').trigger('click');
   await flushPromises();
   await button(w, '回复这条').trigger('click');
   await w.get('textarea').setValue('正文');
