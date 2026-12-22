@@ -147,3 +147,48 @@ it('管理员支持点击撤回公告并显示服务器渐进推送负载指标'
   expect(api.recallAdminNotice).toHaveBeenCalledWith('n1');
   view.unmount();
 });
+
+it('复用为新公告打开新建表单并复制原正文与类别设置', async () => {
+  const view = mount(AdminNoticesView);
+  await flushPromises();
+  await button(view, '复用为新公告').trigger('click');
+  expect(view.find('h3').text()).toBe('创建公告');
+  expect(view.find('textarea').element.value).toBe(row.content);
+  expect(button(view, '发布或定时发布')).toBeDefined();
+  await view.find('form.notice-editor').trigger('submit');
+  await flushPromises();
+  expect(api.saveNoticeMarkdown).toHaveBeenCalledWith(
+    row.content,
+    null,
+    expect.objectContaining({ isUpdate: true, published: true, enabled: true }),
+  );
+  view.unmount();
+});
+
+it('修改已发布公告且启用弹窗时由管理员确认是否刷新用户弹窗', async () => {
+  const view = mount(AdminNoticesView);
+  await flushPromises();
+  await button(view, '编辑').trigger('click');
+  await view.find('form.notice-editor').trigger('submit');
+  expect(view.find('[role="dialog"]').exists()).toBe(true);
+  expect(api.saveNoticeMarkdown).not.toHaveBeenCalled();
+
+  await button(view, '仅保存修改').trigger('click');
+  await flushPromises();
+  expect(api.saveNoticeMarkdown).toHaveBeenCalledWith(
+    row.content,
+    'n1',
+    expect.objectContaining({ refreshPopup: false }),
+  );
+
+  await button(view, '编辑').trigger('click');
+  await view.find('form.notice-editor').trigger('submit');
+  await button(view, '保存并刷新弹窗').trigger('click');
+  await flushPromises();
+  expect(api.saveNoticeMarkdown).toHaveBeenLastCalledWith(
+    row.content,
+    'n1',
+    expect.objectContaining({ refreshPopup: true }),
+  );
+  view.unmount();
+});

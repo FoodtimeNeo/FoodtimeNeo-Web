@@ -233,18 +233,7 @@ onBeforeUnmount(() => {
     </div>
     <div v-show="expanded" class="venue-replies__body">
       <div class="venue-replies__toolbar">
-        <strong>回复 {{ total }}</strong
-        ><button
-          class="review-action"
-          type="button"
-          :disabled="loading"
-          @click="
-            deadline = 0;
-            load();
-          "
-        >
-          刷新
-        </button>
+        <strong>回复 {{ total }}</strong>
       </div>
       <p v-if="notice" role="status">{{ notice }}</p>
       <p v-if="error" role="alert">{{ error }}</p>

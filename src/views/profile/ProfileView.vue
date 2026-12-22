@@ -234,19 +234,6 @@ async function logout() {
     <header v-if="!isMobileApp" class="profile-page__top">
       <h1>我的</h1>
       <div class="profile-page__top-actions">
-        <button
-          type="button"
-          class="profile-page__refresh"
-          :disabled="refreshingStats || loading"
-          aria-label="刷新个人数据"
-          @click="
-            load();
-            ensureCounts(true);
-            refreshCacheUsage();
-          "
-        >
-          {{ refreshingStats ? '同步中' : '刷新' }}
-        </button>
         <RouterLink :to="{ name: 'inboxView' }" aria-label="消息信箱"
           ><AppIcon name="inbox"
         /></RouterLink>
@@ -394,20 +381,6 @@ async function logout() {
   display: flex;
   align-items: center;
   gap: 8px;
-}
-.profile-page__refresh {
-  min-height: 32px;
-  padding: 0 12px;
-  border-radius: 999px;
-  border: 1px solid var(--ft-border-control);
-  background: var(--zine-paper-card);
-  color: var(--ft-color-text-muted);
-  font-size: 12px;
-  cursor: pointer;
-}
-.profile-page__refresh:disabled {
-  opacity: 0.6;
-  cursor: default;
 }
 .profile-page__top h1 {
   font: 28px var(--ft-font-family-title);

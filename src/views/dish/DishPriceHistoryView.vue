@@ -203,15 +203,6 @@ async function submit() {
           <strong class="price-history__current">
             {{ recordedPrice(data.currentPrice, data.priceUnit) }}
           </strong>
-          <button
-            type="button"
-            class="price-history__refresh"
-            :disabled="writing || loading"
-            aria-label="刷新价格记录"
-            @click="load"
-          >
-            刷新
-          </button>
         </div>
       </section>
 
@@ -364,7 +355,7 @@ async function submit() {
               load();
             "
           >
-            刷新记录
+            关闭并重新加载
           </button>
           <button
             type="button"
@@ -472,27 +463,6 @@ async function submit() {
   line-height: 1.15;
   color: var(--ft-color-primary);
   font-variant-numeric: tabular-nums;
-}
-
-.price-history__refresh {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 30px;
-  padding: 0 12px;
-  border-radius: 999px;
-  border: 1px solid var(--ft-border-control);
-  background: var(--zine-paper-card);
-  color: var(--ft-color-text-muted);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-
-  &:disabled {
-    opacity: 0.5;
-    cursor: default;
-  }
 }
 
 .price-history__ranges {
